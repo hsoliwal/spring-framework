@@ -195,3 +195,9 @@ LDD is mandatory for new development, repair, atomization and patternization, in
 
 This invariant governs implementation and documentation; it does not supersede stricter safety, privacy, licensing, repository-specific constraints or required approval gates.
 <!-- END SYNEXIA-LDD-INVARIANT-1 -->
+
+
+<!-- M3-DCD-LDD-1:2026-12-26 -->
+## M3-DCD-LDD-1 — mandatory all-module donor-first / debug-log development
+All bugs, docs, proposals, enhancements, refactors, tests: pinned donor/license/API/fixture discovery before code; reuse > compose > bridge > adapt > fork > implement only typed gap. Apply M3/MOP, FAQDD, SYNEXIA-LDD, CPU-first knowledge compiler/Luhn/Sumy, bounded CpuLLM only for typed residual. Project->module->package->class->method->caller/callee/import drilldown, typed WHAT/HOW/WHY/IN/OUT/EFFECTS/COST/EXAMPLES stubs, safe structured debug logging (trace/span, contract hash, redacted shapes, branch, outcome, time), good/bad trace comparison and first-divergence bug isolation. Logs are evidence not semantic proof. Preserve stricter AGENTS, donor provenance, source/binary/behavior/security/privacy and independent bottom-up diff/lint/compile/tests/runtime gates; NOT_RUN != PASS. Small Maven-first plugins, OpenAPI only for established HTTP, recursive process refinement, source-pinned GitHub and Google Drive deposits; no archives or secrets.
+<!-- /M3-DCD-LDD-1:2026-12-26 -->
