@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter;
@@ -19,6 +8,7 @@ package org.springframework.http.converter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -108,6 +98,17 @@ class FormHttpMessageConverterTests {
 		assertCanWrite(ResolvableType.forClass(Map.class), APPLICATION_FORM_URLENCODED);
 		assertCanWrite(ResolvableType.forClass(MultiValueMap.class), APPLICATION_FORM_URLENCODED);
 		assertCanWrite(ResolvableType.forClass(LinkedMultiValueMap.class), APPLICATION_FORM_URLENCODED);
+	}
+
+	@Test
+	void canWriteDependsOnValueClass() {
+		MediaType mediaType = APPLICATION_FORM_URLENCODED;
+		ResolvableType noneType = ResolvableType.NONE;
+		ResolvableType objectType = ResolvableType.forClass(Object.class);
+		assertThat(this.converter.canWrite(noneType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, HashMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, String.class, mediaType)).isFalse();
 	}
 
 	@Test
@@ -207,6 +208,35 @@ class FormHttpMessageConverterTests {
 				.as("Invalid content-type").isEqualTo(APPLICATION_FORM_URLENCODED);
 		assertThat(outputMessage.getHeaders().getContentLength())
 				.as("Invalid content-length").isEqualTo(outputMessage.getBodyAsBytes().length);
+	}
+
+	@Test
+	void writeFormFromMultiValueMapWithNonStringValues() throws IOException {
+		MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+		body.add("string", "value 1");
+		body.add("int", 1);
+		body.add("long", 10L);
+		body.add("boolean", true);
+		body.add("null", null);
+		MockHttpOutputMessage outputMessage = new MockHttpOutputMessage();
+		this.converter.write(body, APPLICATION_FORM_URLENCODED, outputMessage);
+
+		assertThat(outputMessage.getBodyAsString(UTF_8))
+				.isEqualTo("string=value+1&int=1&long=10&boolean=true&null");
+		assertThat(outputMessage.getHeaders().getContentType()).isEqualTo(APPLICATION_FORM_URLENCODED);
+	}
+
+	@Test
+	void writeFormFromMapWithNonStringValues() throws IOException {
+		Map<String, Object> body = new LinkedHashMap<>();
+		body.put("string", "value 1");
+		body.put("int", 1);
+		body.put("boolean", true);
+		MockHttpOutputMessage outputMessage = new MockHttpOutputMessage();
+		this.converter.write(body, APPLICATION_FORM_URLENCODED, outputMessage);
+
+		assertThat(outputMessage.getBodyAsString(UTF_8))
+				.isEqualTo("string=value+1&int=1&boolean=true");
 	}
 
 	private void assertCanRead(ResolvableType type, MediaType mediaType) {

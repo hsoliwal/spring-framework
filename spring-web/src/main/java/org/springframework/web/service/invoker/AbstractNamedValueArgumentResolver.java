@@ -1,21 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
 
+import java.lang.reflect.GenericArrayType;
+import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -154,7 +146,7 @@ public abstract class AbstractNamedValueArgumentResolver implements HttpServiceA
 
 		if (supportsMultiValues) {
 			if (ObjectUtils.isArray(value)) {
-				value = Arrays.asList((Object[]) value);
+				value = Arrays.asList(ObjectUtils.toObjectArray(value));
 			}
 			if (value instanceof Collection<?> elements) {
 				parameter = parameter.nested();
@@ -190,9 +182,18 @@ public abstract class AbstractNamedValueArgumentResolver implements HttpServiceA
 		if (this.conversionService != null && !(value instanceof String)) {
 			Object beforeValue = value;
 			parameter = parameter.nestedIfOptional();
+			TypeDescriptor sourceType = new TypeDescriptor(parameter);
 			Class<?> type = parameter.getNestedParameterType();
+			Type genericType = parameter.getNestedGenericParameterType();
+			if (type.isArray() || genericType instanceof TypeVariable<?> ||
+					genericType instanceof GenericArrayType) {
+				// In contrast to MethodParameter#getNestedParameterType(), a TypeDescriptor
+				// resolves the component type for a nested array parameter as well as a
+				// type variable declared by a generic super-interface.
+				type = sourceType.getType();
+			}
 			value = (type != Object.class && !type.isArray() ?
-					this.conversionService.convert(value, new TypeDescriptor(parameter), STRING_TARGET_TYPE) :
+					this.conversionService.convert(value, sourceType, STRING_TARGET_TYPE) :
 					this.conversionService.convert(value, String.class));
 			if (!StringUtils.hasText((String) value) && !required && beforeValue == null) {
 				value = null;

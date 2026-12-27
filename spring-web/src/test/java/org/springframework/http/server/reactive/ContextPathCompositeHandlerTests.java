@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive;
@@ -20,6 +9,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -88,6 +78,41 @@ class ContextPathCompositeHandlerTests {
 	}
 
 	@Test
+	void matchWithTrailingSlash() {
+		TestHttpHandler handler = new TestHttpHandler();
+		Map<String, HttpHandler> map = Collections.singletonMap("/path", handler);
+
+		testHandle("/path/", map);
+
+		assertInvoked(handler, "/path");
+	}
+
+	@Test
+	void matchSkipsPartialSegmentMatch() {
+		TestHttpHandler handler1 = new TestHttpHandler();
+		TestHttpHandler handler2 = new TestHttpHandler();
+
+		Map<String, HttpHandler> map = new LinkedHashMap<>();
+		map.put("/api", handler1);
+		map.put("/apiX", handler2);
+
+		testHandle("/apiX/foo", map);
+
+		assertInvoked(handler2, "/apiX");
+		assertNotInvoked(handler1);
+	}
+
+	@Test
+	void matchWithRootContextPath() {
+		TestHttpHandler handler = new TestHttpHandler();
+		Map<String, HttpHandler> map = Collections.singletonMap("/", handler);
+
+		testHandle("/any/path", map);
+
+		assertInvoked(handler, "");
+	}
+
+	@Test
 	void matchWithNativeContextPath() {
 		MockServerHttpRequest request = MockServerHttpRequest
 				.get("/yet/another/path")
@@ -116,6 +141,18 @@ class ContextPathCompositeHandlerTests {
 
 		assertNotInvoked(handler1, handler2);
 		assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	@Test
+	void notFoundWithPartialSegmentMatch() {
+		TestHttpHandler handler = new TestHttpHandler();
+		Map<String, HttpHandler> map = Collections.singletonMap("/path", handler);
+
+		for (String path : new String[] {"/path1/more", "/path.1", "/pathX"}) {
+			ServerHttpResponse response = testHandle(path, map);
+			assertNotInvoked(handler);
+			assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+		}
 	}
 
 	@Test // SPR-17144

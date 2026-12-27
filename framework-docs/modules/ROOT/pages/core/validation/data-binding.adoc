@@ -10,6 +10,8 @@ input:
   public data constructor, looking up constructor argument values in the user input.
 - <<data-binding-property-binding,Property binding>> - bind user input to setters,
   matching keys from the user input to properties of the target object structure.
+  As an alternative to setters, user input can be bound directly to fields via
+  <<data-binding-direct-field-access,direct field access>>.
 
 You can apply both constructor and property binding or only one.
 
@@ -252,15 +254,37 @@ The nesting depth of a property path cannot exceed 100 by default; however, the
 `setMaxNestedPathDepth(...)` on a `ConfigurablePropertyAccessor` such as
 `BeanWrapperImpl`, or on a `DataBinder` -- and therefore also on a `WebDataBinder`, for
 example within an `@InitBinder` method. If a property path exceeds the configured limit,
-an `InvalidPropertyException` is thrown. Specify `0` to disable support for nested
-property paths altogether, while continuing to allow simple, indexed, and mapped property
-access -- for example, `name`, `accounts[2]`, or `accounts[KEY]`.
+a `PropertyPathDepthExceededException` is thrown. Specify `0` to disable support for
+nested property paths altogether, while continuing to allow simple, indexed, and mapped
+property access -- for example, `name`, `accounts[2]`, or `accounts[KEY]`.
 
-Note that this limit applies to property binding as well as to
-<<data-binding-constructor-binding,constructor binding>> via `DataBinder.construct`,
-since a constructor parameter which is itself an object is constructed recursively
-through a nested property path. For constructor binding, a `BeanInstantiationException`
-is thrown if a property path exceeds the configured limit.
+For web data binding via a `WebDataBinder`, the nesting depth of a property path cannot
+exceed 5 by default. See
+xref:web/webmvc/mvc-data-binding.adoc#mvc-data-binding-design[Model Design] for details.
+
+When binding via a `DataBinder`, a property path that exceeds the configured limit is
+rejected with a `PropertyPathDepthExceededException` if the path begins with a property
+of the target object, regardless of the `ignoreUnknownFields` setting, since the
+corresponding values would otherwise silently not be bound. A property path that does not
+begin with a property of the target object is treated as an unknown field. In Spring MVC
+and Spring WebFlux, a request that exceeds the limit while binding a `@ModelAttribute`
+argument or via `ServerRequest.bind(...)` results in a `400 Bad Request` response.
+
+The limit configured on a `DataBinder` applies to the names of the property values to be
+bound. A limit lower than 100, the default for a `ConfigurablePropertyAccessor`, does not
+restrict access to nested properties via the `BindingResult` of the `DataBinder` -- for
+example, when a validator rejects the value of a deeply nested field -- since such
+property paths are not supplied as values to be bound. This includes the default limit
+for a `WebDataBinder`.
+
+Note that this limit applies to property binding but not to
+<<data-binding-constructor-binding,constructor binding>> via `DataBinder.construct`. A
+constructor parameter which is itself an object is constructed recursively through a
+nested property path, and the nesting depth for constructor binding is constrained by a
+separate limit. That nesting depth cannot exceed 100 by default; however, you can specify
+a custom value via `setMaxNestedConstructorDepth(...)` on a `DataBinder`. For constructor
+binding, a `BeanInstantiationException` is thrown if a property path exceeds the
+configured limit, with a `PropertyPathDepthExceededException` as its cause.
 
 [NOTE]
 ====
@@ -268,11 +292,11 @@ Without such a limit, a sufficiently deeply nested property path can drive the r
 resolution of nested property paths to exhaust the current thread's call stack, resulting
 in a `StackOverflowError` instead of a descriptive exception.
 
-The `maxNestedPathDepth` limit improves diagnostics for that common case by converting
-it into a descriptive exception; however, it is not a guaranteed defense against
-`StackOverflowError` under every possible JVM thread stack size configuration, since the
-amount of stack space consumed per level of nesting depends on the JVM, its JIT
-compilation state, and the platform.
+The `maxNestedPathDepth` and `maxNestedConstructorDepth` limits improve diagnostics for
+that common case by converting it into a descriptive exception; however, they are not a
+guaranteed defense against `StackOverflowError` under every possible JVM thread stack
+size configuration, since the amount of stack space consumed per level of nesting depends
+on the JVM, its JIT compilation state, and the platform.
 
 When binding untrusted input, you should additionally constrain binding to the expected
 input as described in
@@ -315,6 +339,68 @@ TIP: Rather than binding to a self-populating `List` implementation -- such as S
 `AutoPopulatingList` (deprecated as of Spring Framework 7.1) or `LazyList` from Apache
 Commons Collections -- rely on the built-in auto-grow support, which can be disabled or
 limited as described above.
+
+
+[[data-binding-direct-field-access]]
+=== Direct Field Access
+
+By default, a `DataBinder` applies property binding through a `BeanWrapper`, which
+invokes JavaBeans setter methods. As an alternative, you can invoke
+`initDirectFieldAccess()` on a `DataBinder` to bind directly to the fields of the target
+object through a `DirectFieldAccessor` instead. This can be useful for target classes
+that do not expose setter methods.
+
+[source,java,indent=0,subs="verbatim,quotes"]
+----
+	DataBinder binder = new DataBinder(target);
+	binder.initDirectFieldAccess();
+	binder.bind(propertyValues);
+----
+
+With direct field access:
+
+* Keys from the user input are matched against field names rather than JavaBeans property
+  names, using the same <<data-binding-conventions,property path syntax>> for nested
+  objects, arrays, collections, and maps.
+* Fields are matched regardless of their visibility, including fields declared in
+  superclasses.
+* Setter and getter methods are not invoked, which means that any logic in such methods
+  -- for example, validation or normalization of a value -- is bypassed.
+* Type conversion, `allowedFields`, `requiredFields`,
+  <<data-binding-nested-path-depth,the maximum nesting depth>>, and
+  <<data-binding-auto-grow,auto-growing>> apply in the same manner as with setter binding.
+* <<data-binding-constructor-binding,Constructor binding>> is not affected.
+
+`initDirectFieldAccess()` must be invoked before the `DataBinder` is otherwise used --
+for example, before registering custom editors or binding. For Spring MVC and WebFlux,
+direct field access can be enabled within an `@InitBinder` method or globally via the
+`directFieldAccess` flag in `ConfigurableWebBindingInitializer`.
+
+Note that direct field access is not suitable for a target object that is a proxy, since
+state is typically held in the fields of the proxied object rather than in the proxy
+itself.
+
+[NOTE]
+====
+Binding to `final` fields is discouraged. Although direct field access can currently
+modify a `final` instance field in a regular class, the Java runtime does not permit
+this for the fields of record classes. Furthermore, as of Java 26 the Java runtime
+issues a warning when a `final` field is modified via reflection, and future Java
+versions will prevent such modifications by default (see
+https://openjdk.org/jeps/500[JEP 500]). Fields that are intended as binding targets
+should therefore not be declared `final`. Alternatively, consider using
+<<data-binding-constructor-binding,constructor binding>> for immutable target objects.
+====
+
+[WARNING]
+====
+Direct field access is an advanced option for trusted scenarios. Since it bypasses the
+public API of the target class and can reach fields that are not exposed through
+setters, do not use direct field access for data binding from untrusted sources such as
+web requests. See
+xref:web/webmvc/mvc-data-binding.adoc#mvc-data-binding-design[Model Design] for guidance
+on safe data binding.
+====
 
 
 [[data-binding-conversion]]

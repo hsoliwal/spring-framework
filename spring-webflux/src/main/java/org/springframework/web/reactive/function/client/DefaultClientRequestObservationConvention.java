@@ -1,29 +1,24 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.micrometer.common.KeyValue;
 import io.micrometer.common.KeyValues;
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.util.StringUtils;
@@ -64,6 +59,10 @@ public class DefaultClientRequestObservationConvention implements ClientRequestO
 	private static final KeyValue EXCEPTION_NONE = KeyValue.of(LowCardinalityKeyNames.EXCEPTION, KeyValue.NONE_VALUE);
 
 	private static final KeyValue HTTP_URL_NONE = KeyValue.of(HighCardinalityKeyNames.HTTP_URL, KeyValue.NONE_VALUE);
+
+	private static final Map<HttpMethod, KeyValue> METHOD_KEY_VALUES = Stream.of(HttpMethod.values())
+			.collect(Collectors.toUnmodifiableMap(Function.identity(),
+					method -> KeyValue.of(LowCardinalityKeyNames.METHOD, method.name())));
 
 
 	private final String name;
@@ -119,11 +118,9 @@ public class DefaultClientRequestObservationConvention implements ClientRequestO
 
 	protected KeyValue method(ClientRequestObservationContext context) {
 		if (context.getRequest() != null) {
-			return KeyValue.of(LowCardinalityKeyNames.METHOD, context.getRequest().method().name());
+			return METHOD_KEY_VALUES.getOrDefault(context.getRequest().method(), METHOD_NONE);
 		}
-		else {
-			return METHOD_NONE;
-		}
+		return METHOD_NONE;
 	}
 
 	protected KeyValue status(ClientRequestObservationContext context) {
@@ -182,12 +179,17 @@ public class DefaultClientRequestObservationConvention implements ClientRequestO
 
 	static class HttpOutcome {
 
+		// Indexed by HttpStatus.Series ordinal
+		private static final KeyValue[] SERIES_KEY_VALUES = Arrays.stream(HttpStatus.Series.values())
+				.map(series -> KeyValue.of(LowCardinalityKeyNames.OUTCOME, series.name()))
+				.toArray(KeyValue[]::new);
+
 		static KeyValue forStatus(HttpStatusCode statusCode) {
 			if (statusCode.is2xxSuccessful()) {
 				return HTTP_OUTCOME_SUCCESS;
 			}
 			else if (statusCode instanceof HttpStatus status) {
-				return KeyValue.of(LowCardinalityKeyNames.OUTCOME, status.series().name());
+				return SERIES_KEY_VALUES[status.series().ordinal()];
 			}
 			else {
 				return HTTP_OUTCOME_UNKNOWN;

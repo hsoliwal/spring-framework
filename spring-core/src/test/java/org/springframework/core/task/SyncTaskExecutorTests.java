@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.task;
@@ -20,7 +9,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -106,12 +97,51 @@ class SyncTaskExecutorTests {
 		ConcurrentClass target = new ConcurrentClass();
 		List<CompletableFuture<?>> futures = new ArrayList<>(10);
 		for (int i = 0; i < 2; i++) {
-			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::concurrentOperation)));
+			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::blockingOperation)));
 		}
-		Thread.sleep(10);
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
 		for (int i = 2; i < 4; i++) {
-			futures.add(CompletableFuture.runAsync(() ->
+			rejected.add(CompletableFuture.runAsync(() ->
 					assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(target::concurrentOperation))));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
+		}
+		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+		assertThat(target.current).hasValue(0);
+		assertThat(target.counter).hasValue(2);
+	}
+
+	@Test
+	void accessTimeoutWhenConcurrencyLimitReached() throws Exception {
+		if (ForkJoinPool.getCommonPoolParallelism() < 4) {
+			return;  // not enough concurrency possible
+		}
+
+		SyncTaskExecutor executor = new SyncTaskExecutor();
+		executor.setConcurrencyLimit(2);
+		executor.setConcurrencyAccessTimeout(10);
+
+		ConcurrentClass target = new ConcurrentClass();
+		List<CompletableFuture<?>> futures = new ArrayList<>(10);
+		for (int i = 0; i < 2; i++) {
+			futures.add(CompletableFuture.runAsync(() -> executor.execute(target::blockingOperation)));
+		}
+		assertThat(target.started.await(5, TimeUnit.SECONDS)).isTrue();
+		List<CompletableFuture<?>> rejected = new ArrayList<>(2);
+		for (int i = 2; i < 4; i++) {
+			rejected.add(CompletableFuture.runAsync(() ->
+					assertThatExceptionOfType(TaskRejectedException.class).isThrownBy(() -> executor.execute(target::concurrentOperation))));
+		}
+		try {
+			CompletableFuture.allOf(rejected.toArray(new CompletableFuture[0])).join();
+		}
+		finally {
+			target.release.countDown();
 		}
 		CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
 		assertThat(target.current).hasValue(0);
@@ -125,12 +155,31 @@ class SyncTaskExecutorTests {
 
 		final AtomicInteger counter = new AtomicInteger();
 
+		final CountDownLatch started = new CountDownLatch(2);
+
+		final CountDownLatch release = new CountDownLatch(1);
+
 		public void concurrentOperation() {
 			if (current.incrementAndGet() > 2) {
 				throw new IllegalStateException();
 			}
 			try {
 				Thread.sleep(100);
+			}
+			catch (InterruptedException ex) {
+				throw new IllegalStateException(ex);
+			}
+			current.decrementAndGet();
+			counter.incrementAndGet();
+		}
+
+		public void blockingOperation() {
+			if (current.incrementAndGet() > 2) {
+				throw new IllegalStateException();
+			}
+			started.countDown();
+			try {
+				release.await(5, TimeUnit.SECONDS);
 			}
 			catch (InterruptedException ex) {
 				throw new IllegalStateException(ex);

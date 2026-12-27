@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.protobuf;
@@ -30,6 +19,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import org.springframework.core.ResolvableType;
+import org.springframework.core.codec.AbstractEncoder;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
 import org.springframework.http.MediaType;
@@ -52,62 +42,68 @@ import org.springframework.util.MimeType;
  * @see ProtobufHttpMessageWriter
  * @see ProtobufJsonDecoder
  */
-public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
+public class ProtobufJsonEncoder extends AbstractEncoder<Message> implements HttpMessageEncoder<Message> {
+
+	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
+			MediaType.APPLICATION_JSON,
+			new MediaType("application", "*+json"),
+			MediaType.APPLICATION_NDJSON,
+			MediaType.APPLICATION_JSONL};
+
+	private static final List<MediaType> STREAMING_MEDIA_TYPES =
+			List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
+
+	private static final ResolvableType MESSAGE_TYPE = ResolvableType.forClass(Message.class);
 
 	private static final byte[] NEWLINE_SEPARATOR = {'\n'};
 
 	private static final byte[] EMPTY_BYTES = new byte[0];
 
-	private static final ResolvableType MESSAGE_TYPE = ResolvableType.forClass(Message.class);
-
-	private static final List<MimeType> defaultMimeTypes = List.of(
-			MediaType.APPLICATION_JSON,
-			new MediaType("application", "*+json"),
-			MediaType.APPLICATION_NDJSON,
-			MediaType.APPLICATION_JSONL);
 
 	private final JsonFormat.Printer printer;
 
 
 	/**
-	 * Construct a new {@link ProtobufJsonEncoder} using a default {@link JsonFormat.Printer} instance.
+	 * Construct a new {@link ProtobufJsonEncoder} using a default {@link JsonFormat.Printer}.
 	 */
 	public ProtobufJsonEncoder() {
-		this(JsonFormat.printer());
+		this(JsonFormat.printer(), DEFAULT_JSON_MIME_TYPES);
 	}
 
 	/**
-	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer} instance.
+	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer}.
+	 * @param printer the {@link JsonFormat.Printer} to use
 	 */
 	public ProtobufJsonEncoder(JsonFormat.Printer printer) {
+		this(printer, DEFAULT_JSON_MIME_TYPES);
+	}
+
+	/**
+	 * Construct a new {@link ProtobufJsonEncoder} using a default {@link JsonFormat.Printer}
+	 * and custom MIME types.
+	 * @param supportedMimeTypes the custom MIME types to use
+	 * @since 7.1.1
+	 */
+	public ProtobufJsonEncoder(MimeType... supportedMimeTypes) {
+		this(JsonFormat.printer(), supportedMimeTypes);
+	}
+
+	/**
+	 * Construct a new {@link ProtobufJsonEncoder} using the given {@link JsonFormat.Printer}
+	 * and custom MIME types.
+	 * @param printer the {@link JsonFormat.Printer} to use
+	 * @param supportedMimeTypes the custom MIME types to use
+	 * @since 7.1.1
+	 */
+	public ProtobufJsonEncoder(JsonFormat.Printer printer, MimeType... supportedMimeTypes) {
+		super(supportedMimeTypes);
 		this.printer = printer;
 	}
 
-	@Override
-	public List<MediaType> getStreamingMediaTypes() {
-		return List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return defaultMimeTypes;
-	}
 
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
-		return Message.class.isAssignableFrom(elementType.toClass()) && supportsMimeType(mimeType);
-	}
-
-	private static boolean supportsMimeType(@Nullable MimeType mimeType) {
-		if (mimeType == null) {
-			return false;
-		}
-		for (MimeType m : defaultMimeTypes) {
-			if (m.isCompatibleWith(mimeType)) {
-				return true;
-			}
-		}
-		return false;
+		return Message.class.isAssignableFrom(elementType.toClass()) && super.canEncode(elementType, mimeType);
 	}
 
 	@Override
@@ -167,6 +163,11 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 		}
 	}
 
+	@Override
+	public List<MediaType> getStreamingMediaTypes() {
+		return STREAMING_MEDIA_TYPES;
+	}
+
 	/**
 	 * Return the separator to use for the given mime type.
 	 * <p>By default, this method returns new line {@code "\n"} if the given
@@ -210,4 +211,5 @@ public class ProtobufJsonEncoder implements HttpMessageEncoder<Message> {
 			return CLOSE_BRACKET;
 		}
 	}
+
 }

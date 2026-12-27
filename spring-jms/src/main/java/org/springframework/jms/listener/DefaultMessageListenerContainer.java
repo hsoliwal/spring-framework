@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jms.listener;
@@ -203,6 +192,8 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 
 	private int cacheLevel = CACHE_AUTO;
 
+	private boolean establishSharedConnectionOnStart = true;
+
 	private int concurrentConsumers = 1;
 
 	private int maxConcurrentConsumers = 1;
@@ -356,6 +347,20 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 		return this.cacheLevel;
 	}
 
+	/**
+	 * Specify whether to establish this container's shared JMS Connection on start.
+	 * This setting only applies in case of {@link #CACHE_CONNECTION}.
+	 * <p>Default is {@code true}, attempting to establish a connection on startup
+	 * and leniently falling back to later creation in case of that attempt failing.
+	 * <p>Set this flag to {@code false} to skip the connection step on startup,
+	 * always leaving it up to asynchronous invokers to establish a Connection.
+	 * @since 7.1.2
+	 * @see #setCacheLevel
+	 * @see #start()
+	 */
+	public void setEstablishSharedConnectionOnStart(boolean establishSharedConnectionOnStart) {
+		this.establishSharedConnectionOnStart = establishSharedConnectionOnStart;
+	}
 
 	/**
 	 * Specify concurrency limits via a "lower-upper" String, for example, "5-10", or a simple
@@ -1031,15 +1036,17 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 	 */
 	@Override
 	protected void establishSharedConnection() {
-		try {
-			super.establishSharedConnection();
-		}
-		catch (Exception ex) {
-			if (ex instanceof JMSException jmsException) {
-				invokeExceptionListener(jmsException);
+		if (this.establishSharedConnectionOnStart) {
+			try {
+				super.establishSharedConnection();
 			}
-			logger.debug("Could not establish shared JMS Connection - " +
-					"leaving it up to asynchronous invokers to establish a Connection as soon as possible", ex);
+			catch (Exception ex) {
+				if (ex instanceof JMSException jmsException) {
+					invokeExceptionListener(jmsException);
+				}
+				logger.debug("Could not establish shared JMS Connection - " +
+						"leaving it up to asynchronous invokers to establish a Connection as soon as possible", ex);
+			}
 		}
 	}
 
@@ -1170,15 +1177,24 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 				break;
 			}
 			catch (Exception ex) {
-				if (ex instanceof JMSException jmsException) {
+				JMSException jmsException = null;
+				if (ex instanceof JMSException directEx) {
+					jmsException = directEx;
+				}
+				else if (ex instanceof ConnectionValidationException && ex.getCause() instanceof JMSException causeEx) {
+					jmsException = causeEx;
+				}
+				if (jmsException != null) {
 					invokeExceptionListener(jmsException);
 				}
 				StringBuilder msg = new StringBuilder();
 				msg.append("Could not refresh JMS Connection for destination '");
 				msg.append(getDestinationDescription()).append("' - retrying using ");
 				msg.append(execution).append(". Cause: ");
-				msg.append(ex instanceof JMSException jmsException ? JmsUtils.buildExceptionMessage(jmsException) :
-						ex.getMessage());
+				if (ex instanceof ConnectionValidationException) {
+					msg.append(ex.getMessage()).append(": ");
+				}
+				msg.append(jmsException != null ? JmsUtils.buildExceptionMessage(jmsException) : ex.getMessage());
 				if (logger.isDebugEnabled()) {
 					logger.error(msg, ex);
 				}
@@ -1216,8 +1232,11 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 	/**
 	 * Validate the given connection after a refresh, typically initiated after
 	 * listener setup failure.
-	 * <p>The default implementation creates a test {@code Session} and a test
-	 * {@code MessageConsumer} which also validates {@code Destination} access.
+	 * <p>The default implementation creates a test {@code Session} and validates
+	 * {@code Destination} resolution for a given topic. Queue access is validated
+	 * through the creation of a temporary {@code MessageConsumer}; this is
+	 * skipped for topics since a topic subscription may create extra resources
+	 * (which might not be cleaned up immediately).
 	 * @param con the JMS Connection to validate
 	 * @throws ConnectionValidationException in case of any setup failure
 	 * @since 7.0.4
@@ -1228,10 +1247,19 @@ public class DefaultMessageListenerContainer extends AbstractPollingMessageListe
 		MessageConsumer consumer = null;
 		try {
 			session = createSession(con);
-			consumer = createListenerConsumer(session);
+			if (isPubSubDomain()) {
+				// For a topic (in particular non-durable), just resolve the destination.
+				String destinationName = getDestinationName();
+				if (destinationName != null) {
+					resolveDestinationName(session, destinationName);
+				}
+			}
+			else {
+				consumer = createListenerConsumer(session);
+			}
 		}
 		catch (JMSException ex) {
-			throw new ConnectionValidationException("Failed to create listener for specified destination", ex);
+			throw new ConnectionValidationException("Failed to validate connection for specified destination", ex);
 		}
 		finally {
 			JmsUtils.closeMessageConsumer(consumer);

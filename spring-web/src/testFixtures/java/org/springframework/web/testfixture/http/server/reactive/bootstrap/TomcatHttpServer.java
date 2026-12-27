@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.testfixture.http.server.reactive.bootstrap;
@@ -40,6 +29,8 @@ public class TomcatHttpServer extends AbstractHttpServer {
 	private String servletMapping = "/";
 
 	private Tomcat tomcatServer;
+
+	private Context rootContext;
 
 
 	/**
@@ -77,15 +68,17 @@ public class TomcatHttpServer extends AbstractHttpServer {
 		this.tomcatServer.setBaseDir(baseDir);
 		this.tomcatServer.setHostname(getHost());
 		this.tomcatServer.setPort(getPort());
+		// Bind to the loopback address instead of the wildcard address (see AbstractHttpServer).
+		this.tomcatServer.getConnector().setProperty("address", getHost());
 
 		ServletHttpHandlerAdapter servlet = initServletAdapter();
 
 		File base = new File(System.getProperty("java.io.tmpdir"));
-		Context rootContext = tomcatServer.addContext(this.contextPath, base.getAbsolutePath());
-		Tomcat.addServlet(rootContext, "httpHandlerServlet", servlet).setAsyncSupported(true);
-		rootContext.addServletMapping(this.servletMapping, "httpHandlerServlet", false);
+		this.rootContext = this.tomcatServer.addContext(this.contextPath, base.getAbsolutePath());
+		Tomcat.addServlet(this.rootContext, "httpHandlerServlet", servlet).setAsyncSupported(true);
+		this.rootContext.addServletMapping(this.servletMapping, "httpHandlerServlet", false);
 		if (wsListener != null) {
-			rootContext.addApplicationListener(wsListener.getName());
+			this.rootContext.addApplicationListener(wsListener.getName());
 		}
 	}
 
@@ -97,6 +90,11 @@ public class TomcatHttpServer extends AbstractHttpServer {
 	@Override
 	protected void startInternal() throws LifecycleException {
 		this.tomcatServer.start();
+		// Tomcat.start() returns normally even if the context failed to start,
+		// in which case every request would be answered with a bare 404.
+		Assert.state(this.rootContext.getState().isAvailable(), () ->
+				"Tomcat context failed to start (state: %s); see the log for the cause"
+						.formatted(this.rootContext.getState()));
 		setPort(this.tomcatServer.getConnector().getLocalPort());
 	}
 
@@ -109,6 +107,7 @@ public class TomcatHttpServer extends AbstractHttpServer {
 	@Override
 	protected void resetInternal() {
 		this.tomcatServer = null;
+		this.rootContext = null;
 	}
 
 }

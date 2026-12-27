@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.mvc.method.annotation;
@@ -2144,6 +2133,48 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 		assertThat(response.getContentAsString()).isEqualTo("value1-nestedValue1-true-3");
 	}
 
+	@PathPatternsParameterizedTest  // gh-37844
+	void propertyBindingWithNestingDepthExceeded(boolean usePathPatterns) throws Exception {
+		// The max nesting depth for property binding is set to 1 via @InitBinder in NestingDepthController.
+		initDispatcherServlet(NestingDepthController.class, usePathPatterns);
+
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/property");
+		request.addParameter("spouse.spouse.name", "value1");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		getServlet().service(request, response);
+		assertThat(response.getStatus()).isEqualTo(400);
+		assertThat(response.getErrorMessage()).isEqualTo("Nesting depth of request parameter exceeds the maximum");
+
+		// A parameter which does not begin with a property of the target object is ignored.
+		request = new MockHttpServletRequest("GET", "/property");
+		request.addParameter("bogus.spouse.name", "value1");
+		request.addParameter("name", "value2");
+		response = new MockHttpServletResponse();
+		getServlet().service(request, response);
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(response.getContentAsString()).isEqualTo("value2");
+	}
+
+	@PathPatternsParameterizedTest  // gh-37844
+	void constructorBindingWithNestingDepthExceeded(boolean usePathPatterns) throws Exception {
+		// The max nesting depth for constructor binding is set to 1 via @InitBinder in NestingDepthController.
+		initDispatcherServlet(NestingDepthController.class, usePathPatterns);
+
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/constructor");
+		request.addParameter("next.next.value", "value1");
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		getServlet().service(request, response);
+		assertThat(response.getStatus()).isEqualTo(400);
+		assertThat(response.getErrorMessage()).isEqualTo("Nesting depth of request parameter exceeds the maximum");
+
+		request = new MockHttpServletRequest("GET", "/constructor");
+		request.addParameter("next.value", "value1");
+		response = new MockHttpServletResponse();
+		getServlet().service(request, response);
+		assertThat(response.getStatus()).isEqualTo(200);
+		assertThat(response.getContentAsString()).isEqualTo("value1");
+	}
+
 	@PathPatternsParameterizedTest
 	void nestedDataClassBindingWithOptionalParameter(boolean usePathPatterns) throws Exception {
 		initDispatcherServlet(NestedValidatedDataClassController.class, usePathPatterns);
@@ -4163,6 +4194,29 @@ class ServletAnnotationControllerHandlerMethodTests extends AbstractServletHandl
 
 		public DataClass getNestedParam2() {
 			return this.nestedParam2;
+		}
+	}
+
+	record NestingDepthNode(@Nullable NestingDepthNode next, @Nullable String value) {
+	}
+
+	@RestController
+	static class NestingDepthController {
+
+		@InitBinder
+		void initBinder(WebDataBinder binder) {
+			binder.setMaxNestedPathDepth(1);
+			binder.setMaxNestedConstructorDepth(1);
+		}
+
+		@RequestMapping("/property")
+		String handle(TestBean testBean) {
+			return testBean.getName();
+		}
+
+		@RequestMapping("/constructor")
+		String handle(NestingDepthNode node) {
+			return node.next().value();
 		}
 	}
 

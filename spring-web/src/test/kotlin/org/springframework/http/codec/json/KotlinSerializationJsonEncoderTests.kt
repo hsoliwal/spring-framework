@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.json
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import org.assertj.core.api.Assertions.assertThat
@@ -136,6 +126,16 @@ class KotlinSerializationJsonEncoderTests : AbstractEncoderTests<KotlinSerializa
 	}
 
 	@Test
+	fun encodeWithSerializationError() {
+		val input = Flux.just(Metric("foo", 1.0), Metric("bar", Double.NaN))
+		val output = encoder.encode(input, this.bufferFactory, ResolvableType.forClass(Metric::class.java), null, null)
+		StepVerifier.create(output)
+			.consumeNextWith(expectString("[{\"name\":\"foo\",\"value\":1.0}"))
+			.expectError(SerializationException::class.java)
+			.verify()
+	}
+
+	@Test
 	fun encodeStream() {
 		val input = Flux.just(
 			Pojo("foo", "bar"),
@@ -207,6 +207,9 @@ class KotlinSerializationJsonEncoderTests : AbstractEncoderTests<KotlinSerializa
 		}
 	}
 
+
+	@Serializable
+	data class Metric(val name: String, val value: Double)
 
 	@Serializable
 	data class Pojo(val foo: String, val bar: String, val pojo: Pojo? = null)

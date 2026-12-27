@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config.annotation;
@@ -48,6 +37,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.AbstractJacksonHttpMessageConverter;
 import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.xml.JacksonXmlHttpMessageConverter;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.AntPathMatcher;
@@ -230,6 +221,20 @@ class WebMvcConfigurationSupportTests {
 				.containsEntry("smile", MediaType.valueOf("application/x-jackson-smile"))
 				.containsEntry("cbor", MediaType.APPLICATION_CBOR)
 				.containsEntry("yaml", MediaType.APPLICATION_YAML);
+	}
+
+	@Test // gh-37725
+	void contentNegotiationManagerWithYamlConverterOnly() {
+		StringHttpMessageConverter converter = new StringHttpMessageConverter();
+		converter.setSupportedMediaTypes(List.of(MediaType.APPLICATION_YAML));
+		WebMvcConfigurationSupport config = new WebMvcConfigurationSupport() {
+			@Override
+			protected void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
+				builder.disableDefaults().addCustomConverter(converter);
+			}
+		};
+		assertThat(config.mvcContentNegotiationManager().getMediaTypeMappings())
+				.containsOnly(Map.entry("yaml", MediaType.APPLICATION_YAML));
 	}
 
 	@Test

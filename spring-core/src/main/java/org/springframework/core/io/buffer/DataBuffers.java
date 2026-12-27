@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io.buffer;
@@ -186,21 +175,21 @@ public abstract class DataBuffers {
 		public int match(DataBuffer dataBuffer) {
 			this.longestDelimiter = NO_DELIMITER;
 
-			for (int pos = dataBuffer.readPosition(); pos < dataBuffer.writePosition(); pos++) {
-				byte b = dataBuffer.getByte(pos);
+			int pos = dataBuffer.forEachByte(dataBuffer.readPosition(),
+					dataBuffer.readableByteCount(), this::process);
+			if (pos != -1) {
+				reset();
+			}
+			return pos;
+		}
 
-				for (NestedMatcher matcher : this.matchers) {
-					if (matcher.match(b) && matcher.delimiter().length > this.longestDelimiter.length) {
-						this.longestDelimiter = matcher.delimiter();
-					}
-				}
-
-				if (this.longestDelimiter != NO_DELIMITER) {
-					reset();
-					return pos;
+		private boolean process(byte b) {
+			for (NestedMatcher matcher : this.matchers) {
+				if (matcher.match(b) && matcher.delimiter().length > this.longestDelimiter.length) {
+					this.longestDelimiter = matcher.delimiter();
 				}
 			}
-			return -1;
+			return (this.longestDelimiter == NO_DELIMITER);
 		}
 
 		@Override

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -636,6 +625,66 @@ class ForwardedHeaderUtilsTests {
 		info = ForwardedHeaderUtils.parseXForwardedHeaders(uri, headers, remoteAddress, null);
 		assertThat(info.forAddress()).isNotNull();
 		assertThat(info.forAddress().getPort()).isEqualTo(47011);
+	}
+
+	@Test
+	@SuppressWarnings("removal")
+	void adaptFromForwardedHeadersWithInvalidPort() {
+		URI uri = URI.create("https://example.com");
+		HttpHeaders headers = new HttpHeaders();
+		headers.add("X-Forwarded-Port", "invalid");
+		headers.add("Authorization", "Bearer secret");
+
+		assertThatThrownBy(() -> ForwardedHeaderUtils.adaptFromForwardedHeaders(uri, headers))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("X-Forwarded-Port: invalid")
+				.hasMessageNotContaining("Authorization")
+				.hasMessageNotContaining("secret");
+	}
+
+	@Test
+	void parseForwardedHeaderIgnoresEmptyValues() {
+		MockHttpServletRequest request = createRequest("for=\"\";by=;proto=https;host=");
+
+		HttpRequest httpRequest = new ServletServerHttpRequest(request);
+		ForwardedHeaderUtils.ForwardedInfo info =
+				ForwardedHeaderUtils.parseStandardHeader(httpRequest.getURI(), httpRequest.getHeaders());
+
+		assertThat(info.forAddress()).isNull();
+		assertThat(info.byAddress()).isNull();
+		UriComponents result = info.uriComponentsBuilder().build();
+		assertThat(result.getScheme()).isEqualTo("https");
+		assertThat(result.getHost()).isEqualTo("example.com");
+		assertThat(result.getPort()).isEqualTo(-1);
+		assertThat(result.getPath()).isEqualTo("/path");
+	}
+
+	@Test
+	void parseForwardedHeaderSkipsLeadingEmptyElements() {
+		MockHttpServletRequest request =
+				createRequest(", ,for=192.0.2.60;proto=https;host=a.example.org, for=192.0.2.61");
+
+		HttpRequest httpRequest = new ServletServerHttpRequest(request);
+		ForwardedHeaderUtils.ForwardedInfo info =
+				ForwardedHeaderUtils.parseStandardHeader(httpRequest.getURI(), httpRequest.getHeaders());
+
+		assertThat(info.forAddress()).isNotNull();
+		assertThat(info.forAddress().getHostString()).isEqualTo("192.0.2.60");
+		UriComponents result = info.uriComponentsBuilder().build();
+		assertThat(result.getScheme()).isEqualTo("https");
+		assertThat(result.getHost()).isEqualTo("a.example.org");
+		assertThat(result.getPort()).isEqualTo(-1);
+		assertThat(result.getPath()).isEqualTo("/path");
+	}
+
+	private static MockHttpServletRequest createRequest(String forwardedHeader) {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addHeader("Forwarded", forwardedHeader);
+		request.setScheme("http");
+		request.setServerName("example.com");
+		request.setServerPort(8080);
+		request.setRequestURI("/path");
+		return request;
 	}
 
 

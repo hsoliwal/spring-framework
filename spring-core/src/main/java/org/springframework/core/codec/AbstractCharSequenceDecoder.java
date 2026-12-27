@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.codec;
@@ -130,17 +119,16 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 	private Collection<DataBuffer> processDataBuffer(DataBuffer buffer, DataBufferMatcher matcher,
 			LimitedDataBufferList chunks) {
 
-		boolean release = true;
+		List<DataBuffer> result = null;
+		DataBuffer split = null;
 		try {
-			List<DataBuffer> result = null;
 			do {
 				int endIndex = matcher.match(buffer);
 				if (endIndex == -1) {
 					chunks.add(buffer);
-					release = false;
-					break;
+					return (result != null) ? result : Collections.emptyList();
 				}
-				DataBuffer split = buffer.split(endIndex + 1);
+				split = buffer.split(endIndex + 1);
 				if (result == null) {
 					result = new ArrayList<>();
 				}
@@ -150,9 +138,11 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 						split.writePosition(split.writePosition() - delimiterLength);
 					}
 					result.add(split);
+					split = null;
 				}
 				else {
 					chunks.add(split);
+					split = null;
 					DataBuffer joined = buffer.factory().join(chunks);
 					if (this.stripDelimiter) {
 						joined.writePosition(joined.writePosition() - delimiterLength);
@@ -162,12 +152,16 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 				}
 			}
 			while (buffer.readableByteCount() > 0);
+			DataBufferUtils.release(buffer);
 			return (result != null ? result : Collections.emptyList());
 		}
-		finally {
-			if (release) {
-				DataBufferUtils.release(buffer);
+		catch (Throwable ex) {
+			// The source buffer is discarded by doOnDiscard, release only the split ones
+			DataBufferUtils.release(split);
+			if (result != null) {
+				result.forEach(DataBufferUtils::release);
 			}
+			throw ex;
 		}
 	}
 
@@ -190,13 +184,7 @@ public abstract class AbstractCharSequenceDecoder<T extends CharSequence> extend
 	}
 
 	private Charset getCharset(@Nullable MimeType mimeType) {
-		if (mimeType != null) {
-			Charset charset = mimeType.getCharset();
-			if (charset != null) {
-				return charset;
-			}
-		}
-		return getDefaultCharset();
+		return (mimeType != null && mimeType.getCharset() != null ? mimeType.getCharset() : getDefaultCharset());
 	}
 
 

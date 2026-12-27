@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.resilience.annotation;
@@ -98,6 +87,25 @@ public @interface ConcurrencyLimit {
 	String limitString() default "";
 
 	/**
+	 * A timeout for waiting for access once the concurrency limit has been reached.
+	 * <p>The duration String can be in several formats:
+	 * <ul>
+	 * <li>a plain integer &mdash; which is interpreted to represent a duration in
+	 * milliseconds by default</li>
+	 * <li>any of the known {@link org.springframework.format.annotation.DurationFormat.Style
+	 * DurationFormat.Style}: the {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 ISO8601}
+	 * style or the {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE SIMPLE} style</li>
+	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
+	 * </ul>
+	 * <p>Note: This setting only applies in case of {@link ThrottlePolicy#BLOCK}.
+	 * An empty String is equivalent to unbounded blocking (the default behavior).
+	 * A value of 0 is effectively equivalent to {@link ThrottlePolicy#REJECT}.
+	 * @since 7.1.1
+	 * @see #policy()
+	 */
+	String accessTimeout() default "";
+
+	/**
 	 * The policy for throttling method invocations when the limit has been reached.
 	 * <p>The default behavior is to block further concurrent invocations once the
 	 * specified limit has been reached: {@link ThrottlePolicy#BLOCK}.
@@ -106,6 +114,7 @@ public @interface ConcurrencyLimit {
 	 * (which extends the common {@link java.util.concurrent.RejectedExecutionException})
 	 * on any further concurrent invocation attempts: {@link ThrottlePolicy#REJECT}.
 	 * @since 7.0.3
+	 * @see #accessTimeout()
 	 */
 	ThrottlePolicy policy() default ThrottlePolicy.BLOCK;
 

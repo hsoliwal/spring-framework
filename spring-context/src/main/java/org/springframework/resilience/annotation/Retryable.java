@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.resilience.annotation;
@@ -35,6 +24,17 @@ import org.springframework.resilience.retry.MethodRetryPredicate;
  * <p>Aligned with {@link org.springframework.core.retry.RetryTemplate}
  * as well as Reactor's retry support, either re-invoking an imperative
  * target method or decorating a returned reactive publisher accordingly.
+ *
+ * <p>Note that a method returning a {@link java.util.concurrent.CompletionStage}
+ * or {@link java.util.concurrent.Future} (including
+ * {@link java.util.concurrent.CompletableFuture}) is treated as an imperative
+ * method rather than a reactive one. If the method throws an exception, it is
+ * invoked again according to the retry configuration. If it returns a future,
+ * however, that future is passed on to the caller as-is: a failure that the
+ * future later completes with is not retried, since a future represents a
+ * computation that is already underway and cannot be restarted. To retry
+ * asynchronous work, return a reactive type such as a Reactor {@code Mono}
+ * or combine {@code @Retryable} with {@code @Async}.
  *
  * <p>For tracking the exceptions encountered by method-level retry processing,
  * consider a {@link org.springframework.resilience.retry.MethodRetryEvent} listener.
@@ -160,9 +160,6 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the timeout as a String value &mdash; for example, a placeholder, a
-	 * {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @since 7.0.2
 	 * @see #timeout()
 	 */
@@ -194,9 +191,6 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the initial delay as a String value &mdash; for example a placeholder,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @see #delay()
 	 */
 	String delayString() default "";
@@ -234,9 +228,6 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the initial delay as a String value &mdash; for example a placeholder,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @see #jitter()
 	 */
 	String jitterString() default "";
@@ -286,21 +277,17 @@ public @interface Retryable {
 	 * &mdash; using the {@link #timeUnit()} as fallback if the string doesn't contain an explicit unit</li>
 	 * <li>one of the above, with Spring-style "${...}" placeholders as well as SpEL expressions</li>
 	 * </ul>
-	 * @return the initial delay as a String value &mdash; for example a placeholder,
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#ISO8601 java.time.Duration} compliant value
-	 * or a {@link org.springframework.format.annotation.DurationFormat.Style#SIMPLE simple format} compliant value
 	 * @see #maxDelay()
 	 */
 	String maxDelayString() default "";
 
 	/**
-	 * The {@link TimeUnit} to use for {@link #delay}, {@link #delayString},
-	 * {@link #jitter}, {@link #jitterString}, {@link #maxDelay}, and
-	 * {@link #maxDelayString}.
+	 * The {@link TimeUnit} to use for {@link #timeout}, {@link #timeoutString},
+	 * {@link #delay}, {@link #delayString}, {@link #jitter}, {@link #jitterString},
+	 * {@link #maxDelay}, and {@link #maxDelayString}.
 	 * <p>The default is {@link TimeUnit#MILLISECONDS}.
 	 * <p>This attribute is ignored for {@link java.time.Duration} values supplied
 	 * via {@link #delayString}, {@link #jitterString}, or {@link #maxDelayString}.
-	 * @return the {@code TimeUnit} to use
 	 */
 	TimeUnit timeUnit() default TimeUnit.MILLISECONDS;
 

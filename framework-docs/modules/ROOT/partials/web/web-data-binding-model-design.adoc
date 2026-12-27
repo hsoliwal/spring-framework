@@ -66,3 +66,34 @@ you can also narrow it through attributes on `ControllerAdvice`:
 		}
 	}
 ----
+
+WARNING: `DataBinder` can alternatively be configured to bind directly to fields instead
+of invoking setters, via `initDirectFieldAccess()` on `DataBinder` or the
+`directFieldAccess` flag in `ConfigurableWebBindingInitializer`. Direct field access
+matches fields regardless of their visibility and bypasses setter methods. Consequently,
+it is an advanced option for trusted scenarios and should not be used for binding
+untrusted input such as web requests. See
+xref:core/validation/data-binding.adoc#data-binding-direct-field-access[Direct Field Access]
+for details.
+
+For web data binding, the nesting depth of a property path used for setter binding is
+limited to 5 by default -- for example, `order.customer.address.country.region.name` has
+a nesting depth of 5. A request with a property path that exceeds the limit and begins
+with a property of the target object results in a `400 Bad Request` response. If you need
+to bind more deeply nested properties, you can raise the limit via `maxNestedPathDepth`
+on `WebDataBinder`, as shown below, or via `ConfigurableWebBindingInitializer`. Note that
+this limit does not apply to constructor binding, which is subject to a separate limit.
+See xref:core/validation/data-binding.adoc#data-binding-nested-path-depth[Maximum Nesting Depth for Nested Property Paths]
+for details.
+
+[source,java,indent=0,subs="verbatim,quotes"]
+----
+	@ControllerAdvice
+	public class ControllerConfig {
+
+		@InitBinder
+		void initBinder(WebDataBinder binder) {
+			binder.setMaxNestedPathDepth(10);
+		}
+	}
+----

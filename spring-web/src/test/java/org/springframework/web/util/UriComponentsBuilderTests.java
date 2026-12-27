@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -35,6 +24,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder.ParserType;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
@@ -271,6 +261,40 @@ class UriComponentsBuilderTests {
 
 		assertThatIllegalArgumentException().isThrownBy(() ->
 				UriComponentsBuilder.fromUriString("https://[1abc:2abc:3abc::5ABC:6abc]resource", parserType));
+	}
+
+	@ParameterizedTest // gh-37743
+	@EnumSource
+	void fromUriStringWithColonsInUserInfo(ParserType parserType) {
+		UriComponents result = UriComponentsBuilder
+				.fromUriString("https://foo:bar:baz@example.com/", parserType).build();
+
+		assertThat(result.getUserInfo()).isEqualTo("foo:bar:baz");
+		assertThat(result.getHost()).isEqualTo("example.com");
+		assertThat(result.getPort()).isEqualTo(-1);
+
+		result = UriComponentsBuilder
+				.fromUriString("https://foo:123:baz@example.com/", parserType).build();
+
+		assertThat(result.getUserInfo()).isEqualTo("foo:123:baz");
+		assertThat(result.getHost()).isEqualTo("example.com");
+		assertThat(result.getPort()).isEqualTo(-1);
+
+		result = UriComponentsBuilder
+				.fromUriString("https://foo:bar:baz@example.com:8080/", parserType).build();
+
+		assertThat(result.getUserInfo()).isEqualTo("foo:bar:baz");
+		assertThat(result.getHost()).isEqualTo("example.com");
+		assertThat(result.getPort()).isEqualTo(8080);
+	}
+
+	@ParameterizedTest // gh-37743
+	@EnumSource
+	void fromUriStringWithColonsButNoUserInfo(ParserType parserType) {
+		assertThatExceptionOfType(InvalidUrlException.class).isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://foo:bar:baz", parserType));
+		assertThatExceptionOfType(InvalidUrlException.class).isThrownBy(() ->
+				UriComponentsBuilder.fromUriString("https://foo:123:456/path", parserType));
 	}
 
 	@ParameterizedTest // gh-36759

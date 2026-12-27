@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.protobuf;
@@ -133,6 +122,7 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 
 		return Flux.from(inputStream)
 				.flatMapIterable(decoderFunction)
+				.concatWith(decoderFunction.endOfInput())
 				.doFinally(signalType -> decoderFunction.discard());
 	}
 
@@ -173,19 +163,6 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 	}
 
 	/**
-	 * Create a new {@code Message.Builder} instance for the given class.
-	 * <p>This method uses a ConcurrentHashMap for caching method lookups.
-	 */
-	protected static Message.Builder getMessageBuilder(Class<?> clazz) throws Exception {
-		Method method = methodCache.get(clazz);
-		if (method == null) {
-			method = clazz.getMethod("newBuilder");
-			methodCache.put(clazz, method);
-		}
-		return (Message.Builder) method.invoke(clazz);
-	}
-
-	/**
 	 * Use merge methods on {@link Message.Builder} to read a single message
 	 * from the given {@code DataBuffer}.
 	 * @since 7.0
@@ -202,6 +179,41 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 	}
 
 
+	/**
+	 * Create a new {@code Message.Builder} instance for the given class.
+	 * <p>This method uses a ConcurrentHashMap for caching method lookups.
+	 */
+	protected static Message.Builder getMessageBuilder(Class<?> clazz) throws Exception {
+		Method method = methodCache.get(clazz);
+		if (method == null) {
+			method = clazz.getMethod("newBuilder");
+			methodCache.put(clazz, method);
+		}
+		return (Message.Builder) method.invoke(clazz);
+	}
+
+
+	/**
+	 * Component to read the size of a message. Implementations must be stateful
+	 * and expect size information is potentially split across input chunks.
+	 * @since 7.0
+	 */
+	protected interface MessageSizeReader {
+
+		/**
+		 * Read the message size from the given buffer. This method may be
+		 * called multiple times before the message size is fully read.
+		 * <p>Implementations must consume the bytes they read from the
+		 * buffer, as the decoder relies on this to detect input that ends
+		 * in the middle of the message size.
+		 * @return the message size, which may be {@code 0} for an empty
+		 * message, or {@code null} if the data in the input buffer was
+		 * insufficient
+		 */
+		@Nullable Integer readMessageSize(DataBuffer input);
+	}
+
+
 	private class MessageDecoderFunction implements Function<DataBuffer, Iterable<? extends Message>> {
 
 		private final ResolvableType elementType;
@@ -211,6 +223,8 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 		private @Nullable DataBuffer output;
 
 		private int messageBytesToRead;
+
+		private boolean messageSizeIncomplete;
 
 		private final MessageSizeReader messageSizeReader;
 
@@ -229,10 +243,15 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 
 				do {
 					if (this.output == null) {
+						int readableByteCount = input.readableByteCount();
 						Integer messageSize = this.messageSizeReader.readMessageSize(input);
 						if (messageSize == null) {
+							if (input.readableByteCount() < readableByteCount) {
+								this.messageSizeIncomplete = true;
+							}
 							return messages;
 						}
+						this.messageSizeIncomplete = false;
 						this.messageBytesToRead = messageSize;
 						if (this.maxMessageSize > 0 && this.messageBytesToRead > this.maxMessageSize) {
 							throw new DataBufferLimitException(
@@ -279,28 +298,23 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 			}
 		}
 
-		public void discard() {
+		/**
+		 * Signal an error if the input ended in the middle of a message.
+		 */
+		Flux<Message> endOfInput() {
+			return Flux.defer(() -> {
+				if (this.output != null || this.messageSizeIncomplete) {
+					return Flux.error(new DecodingException("Unexpected end of input, incomplete Protobuf message"));
+				}
+				return Flux.empty();
+			});
+		}
+
+		void discard() {
 			if (this.output != null) {
 				DataBufferUtils.release(this.output);
 			}
 		}
-	}
-
-	/**
-	 * Component to read the size of a message. Implementations must be
-	 * stateful and expect size information is potentially split
-	 * across input chunks.
-	 * @since 7.0
-	 */
-	protected interface MessageSizeReader {
-
-		/**
-		 * Read the message size from the given buffer. This method may be
-		 * called multiple times before the message size is fully read.
-		 * @return the message size, or {@code null} if the data in the
-		 * input buffer was insufficient
-		 */
-		@Nullable Integer readMessageSize(DataBuffer input);
 	}
 
 
@@ -357,8 +371,8 @@ public class ProtobufDecoder extends ProtobufCodecSupport implements Decoder<Mes
 			throw new DecodingException("Cannot parse message size: malformed varint");
 		}
 
-		private @Nullable Integer getAndReset() {
-			Integer result = (this.messageSize != 0 ? this.messageSize : null);
+		private Integer getAndReset() {
+			Integer result = this.messageSize;
 			this.offset = 0;
 			this.messageSize = 0;
 			return result;

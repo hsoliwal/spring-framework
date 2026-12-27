@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.observation;
@@ -19,7 +8,10 @@ package org.springframework.http.server.observation;
 import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpServletResponse;
 
@@ -147,6 +139,21 @@ class DefaultServerRequestObservationConventionTests {
 						KeyValue.of("exception", "none"), KeyValue.of("outcome", "UNKNOWN"));
 		assertThat(this.convention.getHighCardinalityKeyValues(this.context)).hasSize(1)
 				.contains(KeyValue.of("http.url", "/test/invalidStatus"));
+	}
+
+	@Test
+	void methodShouldMatchStandardHttpMethods() {
+		for (HttpMethod method : HttpMethod.values()) {
+			this.request.setMethod(method.name());
+			assertThat(this.convention.method(this.context)).isEqualTo(KeyValue.of("method", method.name()));
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({"101, INFORMATIONAL", "200, SUCCESS", "302, REDIRECTION", "404, CLIENT_ERROR", "503, SERVER_ERROR", "599, UNKNOWN"})
+	void outcomeShouldMatchStatusSeries(int status, String outcome) {
+		this.response.setStatus(status);
+		assertThat(this.convention.outcome(this.context)).isEqualTo(KeyValue.of("outcome", outcome));
 	}
 
 }

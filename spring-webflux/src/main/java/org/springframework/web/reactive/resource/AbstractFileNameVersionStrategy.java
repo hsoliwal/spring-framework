@@ -1,23 +1,9 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.resource;
-
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -37,19 +23,17 @@ public abstract class AbstractFileNameVersionStrategy implements VersionStrategy
 
 	protected final Log logger = LogFactory.getLog(getClass());
 
-	private static final Pattern pattern = Pattern.compile("-(\\S*)\\.");
-
 
 	@Override
 	public @Nullable String extractVersion(String requestPath) {
-		Matcher matcher = pattern.matcher(requestPath);
-		if (matcher.find()) {
-			String match = matcher.group(1);
-			return (match.contains("-") ? match.substring(match.lastIndexOf('-') + 1) : match);
-		}
-		else {
+		int fileNameStart = requestPath.lastIndexOf('/') + 1;
+		int extensionStart = requestPath.lastIndexOf('.');
+		if (extensionStart <= fileNameStart) {
 			return null;
 		}
+		int versionStart = requestPath.lastIndexOf('-', extensionStart) + 1;
+		return (versionStart > fileNameStart && versionStart < extensionStart ?
+				requestPath.substring(versionStart, extensionStart) : null);
 	}
 
 	@Override

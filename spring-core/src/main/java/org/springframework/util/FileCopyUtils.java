@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -56,6 +45,8 @@ public abstract class FileCopyUtils {
 
 	/**
 	 * Copy the contents of the given input File to the given output File.
+	 * <p>If both refer to the same file, nothing is copied and the file is left
+	 * unchanged, like {@link Files#copy(java.nio.file.Path, java.nio.file.Path, java.nio.file.CopyOption...)}.
 	 * @param in the file to copy from
 	 * @param out the file to copy to
 	 * @return the number of bytes copied
@@ -64,6 +55,10 @@ public abstract class FileCopyUtils {
 	public static int copy(File in, File out) throws IOException {
 		Assert.notNull(in, "No input File specified");
 		Assert.notNull(out, "No output File specified");
+		if (out.exists() && Files.isSameFile(in.toPath(), out.toPath())) {
+			// Opening the output stream would truncate the input
+			return 0;
+		}
 		return copy(Files.newInputStream(in.toPath()), Files.newOutputStream(out.toPath()));
 	}
 

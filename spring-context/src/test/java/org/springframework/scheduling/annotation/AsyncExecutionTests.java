@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.scheduling.annotation;
@@ -25,6 +14,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.aopalliance.intercept.MethodInterceptor;
 import org.awaitility.Awaitility;
@@ -54,7 +44,7 @@ class AsyncExecutionTests {
 
 	private static String originalThreadName;
 
-	private static volatile int listenerCalled = 0;
+	private static final AtomicInteger listenerCalled = new AtomicInteger();
 
 	private static int listenerConstructed = 0;
 
@@ -62,7 +52,7 @@ class AsyncExecutionTests {
 	@BeforeEach
 	void setUp() {
 		originalThreadName = Thread.currentThread().getName();
-		listenerCalled = 0;
+		listenerCalled.set(0);
 		listenerConstructed = 0;
 	}
 
@@ -323,7 +313,7 @@ class AsyncExecutionTests {
 		Awaitility.await()
 					.atMost(5, TimeUnit.SECONDS)
 					.pollInterval(10, TimeUnit.MILLISECONDS)
-					.until(() -> listenerCalled == 1);
+					.until(() -> listenerCalled.get() == 1);
 		context.close();
 	}
 
@@ -341,7 +331,7 @@ class AsyncExecutionTests {
 		Awaitility.await()
 					.atMost(5, TimeUnit.SECONDS)
 					.pollInterval(10, TimeUnit.MILLISECONDS)
-					.until(() -> listenerCalled == 2);
+					.until(() -> listenerCalled.get() == 2);
 		assertThat(listenerConstructed).isEqualTo(1);
 	}
 
@@ -361,7 +351,7 @@ class AsyncExecutionTests {
 		Awaitility.await()
 					.atMost(5, TimeUnit.SECONDS)
 					.pollInterval(10, TimeUnit.MILLISECONDS)
-					.until(() -> listenerCalled == 2);
+					.until(() -> listenerCalled.get() == 2);
 		assertThat(listenerConstructed).isEqualTo(2);
 	}
 
@@ -654,7 +644,7 @@ class AsyncExecutionTests {
 		@Override
 		@Async
 		public void onApplicationEvent(ApplicationEvent event) {
-			listenerCalled++;
+			listenerCalled.incrementAndGet();
 			assertThat(Thread.currentThread().getName()).isNotEqualTo(originalThreadName);
 		}
 	}
@@ -669,7 +659,7 @@ class AsyncExecutionTests {
 
 		@Override
 		public void onApplicationEvent(ApplicationEvent event) {
-			listenerCalled++;
+			listenerCalled.incrementAndGet();
 			assertThat(Thread.currentThread().getName()).isNotEqualTo(originalThreadName);
 		}
 	}

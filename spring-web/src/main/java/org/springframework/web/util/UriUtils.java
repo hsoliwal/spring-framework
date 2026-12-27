@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -421,6 +410,40 @@ public abstract class UriUtils {
 			return path.substring(extIndex + 1, end);
 		}
 		return null;
+	}
+
+	/**
+	 * Format the given URI in encoded form, and without the userInfo, query,
+	 * and fragment, for use in exception messages, or for logging.
+	 * <p>An opaque URI is returned with its scheme-specific part as is, and
+	 * without the fragment.
+	 * @param uri the URI to format
+	 * @return the formatted URI
+	 * @since 7.0.12
+	 */
+	public static String formatUri(URI uri) {
+		if (uri.isOpaque()) {
+			return uri.getScheme() + ":" + uri.getRawSchemeSpecificPart();
+		}
+
+		String authority = uri.getRawAuthority();
+		int hostDelimIndex = (authority != null ? authority.lastIndexOf('@') : -1);
+
+		if (hostDelimIndex == -1 && uri.getRawQuery() == null && uri.getRawFragment() == null) {
+			return uri.toString();
+		}
+
+		StringBuilder sb = new StringBuilder();
+		if (uri.getScheme() != null) {
+			sb.append(uri.getScheme()).append(':');
+		}
+		if (authority != null) {
+			sb.append("//").append(authority, hostDelimIndex + 1, authority.length());
+		}
+		if (uri.getRawPath() != null) {
+			sb.append(uri.getRawPath());
+		}
+		return sb.toString();
 	}
 
 }

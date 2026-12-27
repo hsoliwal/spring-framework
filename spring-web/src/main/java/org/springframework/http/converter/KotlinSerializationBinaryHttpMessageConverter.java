@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter;
@@ -51,7 +40,7 @@ public abstract class KotlinSerializationBinaryHttpMessageConverter<T extends Bi
 		extends AbstractKotlinSerializationHttpMessageConverter<T> {
 
 	/**
-	 * Creates a new instance with the given format and supported mime types
+	 * Create a new instance with the given format and supported mime types
 	 * which only converters types annotated with
 	 * {@link kotlinx.serialization.Serializable @Serializable} at type or
 	 * generics level.
@@ -61,14 +50,17 @@ public abstract class KotlinSerializationBinaryHttpMessageConverter<T extends Bi
 	}
 
 	/**
-	 * Creates a new instance with the given format and supported mime types
+	 * Create a new instance with the given format and supported mime types
 	 * which only converts types for which the specified predicate returns
 	 * {@code true}.
 	 * @since 7.0
 	 */
-	protected KotlinSerializationBinaryHttpMessageConverter(T format, Predicate<ResolvableType> typePredicate, MediaType... supportedMediaTypes) {
+	protected KotlinSerializationBinaryHttpMessageConverter(T format, Predicate<ResolvableType> typePredicate,
+			MediaType... supportedMediaTypes) {
+
 		super(format, typePredicate, supportedMediaTypes);
 	}
+
 
 	@Override
 	protected Object readInternal(KSerializer<Object> serializer, T format, HttpInputMessage inputMessage)
@@ -96,4 +88,5 @@ public abstract class KotlinSerializationBinaryHttpMessageConverter<T extends Bi
 			throw new HttpMessageNotWritableException("Could not write " + format + ": " + ex.getMessage(), ex);
 		}
 	}
+
 }

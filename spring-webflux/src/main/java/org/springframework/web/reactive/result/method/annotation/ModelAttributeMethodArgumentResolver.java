@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result.method.annotation;
@@ -23,7 +12,9 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 
+import org.springframework.beans.BeanInstantiationException;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.MethodParameter;
@@ -43,6 +34,7 @@ import org.springframework.web.bind.support.WebExchangeDataBinder;
 import org.springframework.web.reactive.BindingContext;
 import org.springframework.web.reactive.result.method.HandlerMethodArgumentResolverSupport;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.ServerWebInputException;
 
 /**
  * Resolve {@code @ModelAttribute} annotated method arguments.
@@ -126,6 +118,8 @@ public class ModelAttributeMethodArgumentResolver extends HandlerMethodArgumentR
 					Object attribute = binder.getTarget();
 					Assert.state(attribute != null, "Expected model attribute instance");
 					return (!bindingDisabled(parameter) ? bindRequestParameters(binder, exchange) : Mono.empty())
+							.onErrorMap(PropertyPathDepthExceededException.class,
+									ex -> nestingDepthExceeded(parameter, ex))
 							.doOnError(bindingResultSink::tryEmitError)
 							.doOnSuccess(aVoid -> {
 								validateIfApplicable(binder, parameter, exchange);
@@ -169,8 +163,17 @@ public class ModelAttributeMethodArgumentResolver extends HandlerMethodArgumentR
 		}
 		else {
 			WebExchangeDataBinder binder = context.createDataBinder(exchange, null, name, type);
-			return constructAttribute(binder, exchange).thenReturn(binder);
+			return constructAttribute(binder, exchange)
+					.onErrorMap(BeanInstantiationException.class, ex ->
+							(ex.getCause() instanceof PropertyPathDepthExceededException ?
+									nestingDepthExceeded(parameter, ex) : ex))
+					.thenReturn(binder);
 		}
+	}
+
+	private static ServerWebInputException nestingDepthExceeded(MethodParameter parameter, Throwable cause) {
+		return new ServerWebInputException(
+				"Nesting depth of request parameter exceeds the maximum", parameter, cause);
 	}
 
 	private @Nullable Object removeReactiveAttribute(String name, Model model) {

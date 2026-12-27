@@ -1,17 +1,6 @@
 /*
- * Copyright 2026-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter.multipart;
@@ -21,13 +10,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
-import java.util.stream.Stream;
 
 import javax.xml.transform.Source;
 import javax.xml.transform.stream.StreamSource;
@@ -110,6 +97,17 @@ class MultipartHttpMessageConverterTests {
 		assertCanWrite(MediaType.ALL);
 		assertCanWrite(null);
 		assertCanWrite(ResolvableType.forClassWithGenerics(LinkedMultiValueMap.class, String.class, Object.class), MULTIPART_FORM_DATA);
+	}
+
+	@Test
+	void canWriteDependsOnValueClass() {
+		MediaType mediaType = MULTIPART_FORM_DATA;
+		ResolvableType noneType = ResolvableType.NONE;
+		ResolvableType objectType = ResolvableType.forClass(Object.class);
+		assertThat(this.converter.canWrite(noneType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, LinkedMultiValueMap.class, mediaType)).isTrue();
+		assertThat(this.converter.canWrite(objectType, LinkedHashMap.class, mediaType)).isFalse();
+		assertThat(this.converter.canWrite(objectType, String.class, mediaType)).isFalse();
 	}
 
 	@Test
@@ -238,6 +236,36 @@ class MultipartHttpMessageConverterTests {
 		}
 
 		@Test
+		void readMultipartDefaultMaxPartsExceeded() throws Exception {
+			StringBuilder body = new StringBuilder();
+			for (int i = 0; i < 51; i++) {
+				body.append("--B\r\n")
+						.append("Content-Disposition: form-data; name=\"field").append(i).append("\"\r\n\r\n")
+						.append("value\r\n");
+			}
+			body.append("--B--\r\n");
+			MockHttpInputMessage request = new MockHttpInputMessage(body.toString().getBytes(StandardCharsets.US_ASCII));
+			request.getHeaders().setContentType(MediaType.parseMediaType("multipart/form-data;boundary=B"));
+			assertThatThrownBy(() -> converter.read(ResolvableType.forClassWithGenerics(MultiValueMap.class, String.class, Part.class), request, null))
+					.isInstanceOf(HttpMessageConversionException.class).hasMessage("Maximum number of parts exceeded: 50");
+		}
+
+		@Test
+		void readMultipartDefaultMaxDiskUsageExceeded() throws Exception {
+			String body = "--B\r\n" +
+					"Content-Disposition: form-data; name=\"a\"; filename=\"a.txt\"\r\n" +
+					"Content-Type: text/plain\r\n\r\n" +
+					"x".repeat(1024 * 1024 + 1) + "\r\n" +
+					"--B--\r\n";
+			MockHttpInputMessage request = new MockHttpInputMessage(body.getBytes(StandardCharsets.US_ASCII));
+			request.getHeaders().setContentType(MediaType.parseMediaType("multipart/form-data;boundary=B"));
+			converter.setMaxInMemorySize(1024);
+			assertThatThrownBy(() -> converter.read(ResolvableType.forClassWithGenerics(MultiValueMap.class, String.class, Part.class), request, null))
+					.isInstanceOf(HttpMessageConversionException.class)
+					.hasMessage("Part exceeded the disk usage limit of 1048576 bytes");
+		}
+
+		@Test
 		void readMultipartToFiles() throws Exception {
 			MockHttpInputMessage response = createMultipartResponse("files.multipart", "----WebKitFormBoundaryG8fJ50opQOML0oGD");
 			converter.setMaxInMemorySize(1);
@@ -296,9 +324,7 @@ class MultipartHttpMessageConverterTests {
 					"B".getBytes(StandardCharsets.US_ASCII), StandardCharsets.UTF_8, 10 * 1024, 2 * 1024, partGenerator))
 					.isInstanceOf(HttpMessageConversionException.class)
 					.hasMessage("Part exceeded the disk usage limit of 200 bytes");
-			try (Stream<Path> files = Files.list(tempDir)) {
-				assertThat(files).isEmpty();
-			}
+			assertThat(tempDir).isEmptyDirectory();
 		}
 
 		@Test
@@ -308,9 +334,7 @@ class MultipartHttpMessageConverterTests {
 					"B".getBytes(StandardCharsets.US_ASCII), StandardCharsets.UTF_8, 10 * 1024, 2 * 1024, partGenerator))
 					.isInstanceOf(HttpMessageConversionException.class)
 					.hasMessage("Part exceeded the disk usage limit of 2100 bytes");
-			try (Stream<Path> files = Files.list(tempDir)) {
-				assertThat(files).isEmpty();
-			}
+			assertThat(tempDir).isEmptyDirectory();
 		}
 
 		@Test
@@ -318,6 +342,22 @@ class MultipartHttpMessageConverterTests {
 			MockHttpInputMessage response = createMultipartResponse("simple.multipart", "simple-boundary");
 			assertThatThrownBy(() -> converter.read(ResolvableType.forClassWithGenerics(MultiValueMap.class, String.class, Part.class), response, null))
 					.isInstanceOf(HttpMessageConversionException.class).hasMessage("Part #1 is unnamed");
+		}
+
+		@Test
+		void readMultipartMaxPartsExceededOnSwitchToFileDeletesTempFile(@TempDir Path tempDir) throws Exception {
+			String content = "x".repeat(300);
+			String body = "--B\r\n" +
+					"Content-Disposition: form-data; name=\"a\"; filename=\"a.txt\"\r\n" +
+					"Content-Type: text/plain\r\n\r\n" +
+					content + "\r\n" +
+					"--B--\r\n";
+			PartGenerator partGenerator = new PartGenerator(100, -1, 0, tempDir);
+			assertThatThrownBy(() -> MultipartParser.parse(
+					new ByteArrayInputStream(body.getBytes(StandardCharsets.US_ASCII)),
+					"B".getBytes(StandardCharsets.US_ASCII), StandardCharsets.UTF_8, 10 * 1024, 2 * 1024, partGenerator))
+					.isInstanceOf(HttpMessageConversionException.class).hasMessage("Maximum number of parts exceeded: 0");
+			assertThat(tempDir).isEmptyDirectory();
 		}
 
 

@@ -1,18 +1,8 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
+
 package org.springframework.core
 
 import kotlinx.serialization.Serializable
@@ -68,6 +58,34 @@ class KotlinDetectorTests {
 		Assertions.assertThat(KotlinDetector.hasSerializableAnnotation(ResolvableType.NONE)).isFalse()
 	}
 
+	@Test
+	fun hasSerializableAnnotationWithRecursiveGeneric() {
+		Assertions.assertThat(KotlinDetector.hasSerializableAnnotation(ResolvableType.forClass(RecursiveGeneric::class.java))).isFalse()
+
+		val method = KotlinDetectorTests::class.java.getDeclaredMethod("recursiveGeneric", RecursiveGeneric::class.java)
+		Assertions.assertThat(KotlinDetector.hasSerializableAnnotation(ResolvableType.forMethodParameter(method, 0))).isFalse()
+		Assertions.assertThat(KotlinDetector.hasSerializableAnnotation(ResolvableType.forMethodReturnType(method))).isFalse()
+
+		Assertions.assertThat(KotlinDetector.hasSerializableAnnotation(
+			ResolvableType.forClassWithGenerics(Map::class.java, RecursiveGeneric::class.java, WithSerializable::class.java))).isTrue()
+	}
+
+	@Test
+	fun hasSerializableAnnotationWithSameTypeVariableInSiblingGenerics() {
+		Assertions.assertThat(KotlinDetector.hasSerializableAnnotation(
+			ResolvableType.forClassWithGenerics(Map::class.java,
+				listValueType(WithoutSerializable::class.java),
+				listValueType(WithSerializable::class.java)))).isTrue()
+	}
+
+	private fun listValueType(elementType: Class<*>) = ResolvableType.forField(
+		ValueHolder::class.java.getDeclaredField("value"),
+		ResolvableType.forClassWithGenerics(ListHolder::class.java,
+			ResolvableType.forClassWithGenerics(Set::class.java, elementType)))
+
+	@Suppress("unused")
+	private fun <T : RecursiveGeneric<T>> recursiveGeneric(value: RecursiveGeneric<T>): List<T> = emptyList()
+
 	@JvmInline
 	value class ValueClass(val value: String)
 
@@ -75,5 +93,11 @@ class KotlinDetectorTests {
 
 	@Serializable
 	data class WithSerializable(val value: String)
+
+	class RecursiveGeneric<T : RecursiveGeneric<T>>
+
+	open class ValueHolder<U>(val value: U)
+
+	class ListHolder<T>(value: List<T>) : ValueHolder<List<T>>(value)
 
 }

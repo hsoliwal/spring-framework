@@ -1,25 +1,16 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
 
+import java.lang.reflect.Type;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
 
+import org.springframework.core.GenericTypeResolver;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ReactiveAdapter;
@@ -96,9 +87,7 @@ public class RequestBodyArgumentResolver implements HttpServiceArgumentResolver 
 				Assert.isTrue(nestedParam.getNestedParameterType() != Void.class, message);
 
 				if (requestValues instanceof ReactiveHttpRequestValues.Builder rrv) {
-					rrv.setBodyPublisher(
-							adapter.toPublisher(argument),
-							ParameterizedTypeReference.forType(nestedParam.getNestedGenericParameterType()));
+					rrv.setBodyPublisher(adapter.toPublisher(argument), asParameterizedTypeRef(nestedParam));
 				}
 				else {
 					throw new IllegalStateException(
@@ -110,8 +99,18 @@ public class RequestBodyArgumentResolver implements HttpServiceArgumentResolver 
 		}
 
 		// Not a reactive type
-		requestValues.setBodyValue(argument, ParameterizedTypeReference.forType(parameter.getGenericParameterType()));
+		requestValues.setBodyValue(argument, asParameterizedTypeRef(parameter));
 		return true;
+	}
+
+	/**
+	 * Resolve the generic type of the parameter against its containing class,
+	 * for example, a type variable declared by a generic super-interface.
+	 */
+	private static ParameterizedTypeReference<Object> asParameterizedTypeRef(MethodParameter parameter) {
+		Type type = GenericTypeResolver.resolveType(
+				parameter.getNestedGenericParameterType(), parameter.getContainingClass());
+		return ParameterizedTypeReference.forType(type);
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -399,7 +388,31 @@ public abstract class MimeTypeUtils {
 
 
 		private MimeTypeParser(String input) {
-			this.input = input;
+			this.input = unfold(input);
+		}
+
+		/**
+		 * Unfold the given header value as described in RFC 5322 2.2.3:
+		 * unfold long MIME types split by a CRLF + a space or a tab.
+		 */
+		private static String unfold(String input) {
+			if (input.indexOf('\n') == -1) {
+				return input;
+			}
+			int length = input.length();
+			StringBuilder sb = new StringBuilder(length);
+			for (int i = 0; i < length; i++) {
+				char ch = input.charAt(i);
+				if (ch == '\r' && i + 2 < length && input.charAt(i + 1) == '\n') {
+					char next = input.charAt(i + 2);
+					if (next == ' ' || next == '\t') {
+						i++;
+						continue;
+					}
+				}
+				sb.append(ch);
+			}
+			return sb.toString();
 		}
 
 		/**

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.protobuf;
@@ -55,6 +44,7 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 	private final SecondMsg secondMsg2 = SecondMsg.newBuilder().setBlah(456).build();
 
 	private final Msg testMsg2 = Msg.newBuilder().setFoo("Bar").setBlah(secondMsg2).build();
+
 
 	public ProtobufDecoderTests() {
 		super(new ProtobufDecoder());
@@ -175,6 +165,45 @@ class ProtobufDecoderTests extends AbstractDecoderTests<ProtobufDecoder> {
 				.expectNext(this.testMsg1)
 				.thenCancel()
 				.verify();
+	}
+
+	@Test
+	void decodeTruncatedMessage() throws IOException {
+		ByteArrayOutputStream secondMessage = new ByteArrayOutputStream();
+		this.testMsg2.writeDelimitedTo(secondMessage);
+		byte[] secondMessageBytes = secondMessage.toByteArray();
+
+		DataBuffer buffer = this.bufferFactory.allocateBuffer();
+		this.testMsg1.writeDelimitedTo(buffer.asOutputStream());
+		buffer.write(secondMessageBytes, 0, secondMessageBytes.length / 2);
+
+		testDecode(Mono.just(buffer), Msg.class, step -> step
+				.expectNext(this.testMsg1)
+				.verifyError(DecodingException.class));
+	}
+
+	@Test
+	void decodeEmptyMessage() throws IOException {
+		DataBuffer buffer = this.bufferFactory.allocateBuffer();
+		this.testMsg1.writeDelimitedTo(buffer.asOutputStream());
+		Msg.getDefaultInstance().writeDelimitedTo(buffer.asOutputStream());
+		this.testMsg2.writeDelimitedTo(buffer.asOutputStream());
+		Msg.getDefaultInstance().writeDelimitedTo(buffer.asOutputStream());
+
+		testDecode(Mono.just(buffer), Msg.class, step -> step
+				.expectNext(this.testMsg1)
+				.expectNext(Msg.getDefaultInstance())
+				.expectNext(this.testMsg2)
+				.expectNext(Msg.getDefaultInstance())
+				.verifyComplete());
+	}
+
+	@Test
+	void decodeTruncatedMessageSize() {
+		DataBuffer buffer = this.bufferFactory.allocateBuffer();
+		buffer.write((byte) 0x80);
+
+		testDecode(Mono.just(buffer), Msg.class, step -> step.verifyError(DecodingException.class));
 	}
 
 	@Test  // SPR-17429

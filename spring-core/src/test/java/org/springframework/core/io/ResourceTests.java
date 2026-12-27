@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.io;
@@ -510,6 +499,17 @@ class ResourceTests {
 			assertThat(authorization).isNotNull().startsWith("Basic ");
 			assertThat(new String(Base64.getDecoder().decode(authorization.substring(6)),
 					StandardCharsets.ISO_8859_1)).isEqualTo("alice:secret");
+		}
+
+		@Test
+		void useUserInfoToSetBasicAuthWithStandardBase64Alphabet() throws Exception {
+			startServer(true);
+			// "alice:se~cret" encodes to "YWxpY2U6c2V+Y3JldA==" in the standard alphabet
+			UrlResource resource = new UrlResource(
+					"http://alice:se~cret@localhost:" + this.server.getPort() + "/resource");
+			assertThat(resource.getInputStream()).hasContent("Spring");
+			RecordedRequest request = this.server.takeRequest();
+			assertThat(request.getHeaders().get("Authorization")).isEqualTo("Basic YWxpY2U6c2V+Y3JldA==");
 		}
 
 		@AfterEach

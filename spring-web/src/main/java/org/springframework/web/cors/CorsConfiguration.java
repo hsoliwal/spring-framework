@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.cors;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -30,6 +20,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.ObjectUtils;
+import org.springframework.util.PatternMatchUtils;
 import org.springframework.util.StringUtils;
 
 /**
@@ -428,7 +419,7 @@ public class CorsConfiguration {
 	/**
 	 * Whether user credentials are supported.
 	 * <p>Setting this property has an impact on how {@link #setAllowedOrigins(List)
-	 * origins}, {@link #setAllowedOriginPatterns(List) originPatterns},
+	 * allowedOrigins}, {@link #setAllowedOriginPatterns(List) allowedOriginPatterns},
 	 * {@link #setAllowedMethods(List)  allowedMethods} and
 	 * {@link #setAllowedHeaders(List) allowedHeaders} are processed, see related
 	 * API documentation for more details.
@@ -687,7 +678,7 @@ public class CorsConfiguration {
 		}
 		if (!ObjectUtils.isEmpty(this.allowedOriginPatterns)) {
 			for (OriginPattern p : this.allowedOriginPatterns) {
-				if (p.getDeclaredPattern().equals(ALL) || p.getPattern().matcher(originToCheck).matches()) {
+				if (p.getDeclaredPattern().equals(ALL) || p.matches(originToCheck)) {
 					return origin;
 				}
 			}
@@ -757,46 +748,63 @@ public class CorsConfiguration {
 
 
 	/**
-	 * Contains both the user-declared pattern (for example, "https://*.domain.com") and
-	 * the regex {@link Pattern} derived from it.
+	 * Contains both the user-declared pattern (for example, "https://*.domain.com")
+	 * and the simple patterns derived from it.
 	 */
 	private static class OriginPattern {
 
 		private static final Pattern PORTS_PATTERN = Pattern.compile("(.*):\\[(\\*|\\d+(,\\d+)*)]");
 
+		/**
+		 * The original pattern as declared in the configuration.
+		 */
 		private final String declaredPattern;
 
-		private final Pattern pattern;
+		/**
+		 * The declared pattern without its port list, or one pattern for each declared
+		 * port in case of a {@code :[8080,8081]} port list.
+		 */
+		private final String[] patterns;
+
+		/**
+		 * Whether the declared pattern ends with {@code :[*]}, allowing any port or no port.
+		 */
+		private final boolean anyPort;
 
 		OriginPattern(String declaredPattern) {
 			this.declaredPattern = declaredPattern;
-			this.pattern = initPattern(declaredPattern);
-		}
-
-		private static Pattern initPattern(String patternValue) {
-			String portList = null;
-			Matcher matcher = PORTS_PATTERN.matcher(patternValue);
-			if (matcher.matches()) {
-				patternValue = matcher.group(1);
-				portList = matcher.group(2);
+			Matcher matcher = PORTS_PATTERN.matcher(declaredPattern);
+			if (!matcher.matches()) {
+				this.patterns = new String[] {declaredPattern};
+				this.anyPort = false;
+				return;
 			}
-
-			patternValue = "\\Q" + patternValue + "\\E";
-			patternValue = patternValue.replace("*", "\\E.*\\Q");
-
-			if (portList != null) {
-				patternValue += (portList.equals(ALL) ? "(:\\d+)?" : ":(" + portList.replace(',', '|') + ")");
-			}
-
-			return Pattern.compile(patternValue);
+			String host = matcher.group(1);
+			String portList = matcher.group(2);
+			this.anyPort = portList.equals(ALL);
+			this.patterns = (this.anyPort ? new String[] {host} :
+					Arrays.stream(StringUtils.commaDelimitedListToStringArray(portList))
+							.map(port -> host + ":" + port).toArray(String[]::new));
 		}
 
 		public String getDeclaredPattern() {
 			return this.declaredPattern;
 		}
 
-		public Pattern getPattern() {
-			return this.pattern;
+		public boolean matches(String origin) {
+			if (PatternMatchUtils.simpleMatch(this.patterns, origin)) {
+				return true;
+			}
+			if (this.anyPort) {
+				int index = origin.lastIndexOf(':');
+				return (index != -1 && isPortNumber(origin.substring(index + 1)) &&
+						PatternMatchUtils.simpleMatch(this.patterns[0], origin.substring(0, index)));
+			}
+			return false;
+		}
+
+		private static boolean isPortNumber(String port) {
+			return (!port.isEmpty() && port.chars().allMatch(c -> c >= '0' && c <= '9'));
 		}
 
 		@Override

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
@@ -672,6 +661,20 @@ class EvaluationTests extends AbstractExpressionTests {
 		void betweenOperatorErrors() {
 			evaluateAndCheckError("1 between T(String)", BETWEEN_RIGHT_OPERAND_MUST_BE_TWO_ELEMENT_LIST, 10);
 			evaluateAndCheckError("1 between listOfNumbersUpToTen", BETWEEN_RIGHT_OPERAND_MUST_BE_TWO_ELEMENT_LIST, 10);
+		}
+
+		/**
+		 * The inline list tracks 3 operations (1 for the list and 1 for each element),
+		 * and the between operator tracks 1 operation for each comparison.
+		 */
+		@ParameterizedTest
+		@CsvSource({
+			"0,  4",
+			"5,  5",
+			"11, 5"
+		})
+		void betweenOperatorTracksEachComparison(int value, int expectedOperations) {
+			assertMaxOperations("#root between {1, 10}", value, expectedOperations);
 		}
 
 	}

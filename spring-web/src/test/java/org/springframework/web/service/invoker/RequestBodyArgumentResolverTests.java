@@ -1,21 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
 
+import java.lang.reflect.TypeVariable;
+import java.util.List;
 import java.util.Optional;
 
 import io.reactivex.rxjava3.core.Completable;
@@ -80,6 +71,30 @@ class RequestBodyArgumentResolverTests {
 		Publisher<?> body = getPublisherBody();
 		assertThat(body).isNotNull();
 		assertThat(((Mono<String>) body).block()).isEqualTo(bodyValue);
+	}
+
+	@Test  // gh-37897
+	void listBodyWithGenericType() {
+		initClient(StringBodyService.class).executeList(List.of("bodyValue"));
+
+		assertThat(getBodyValueType()).isEqualTo(new ParameterizedTypeReference<List<String>>() {});
+	}
+
+	@Test  // gh-37897
+	void monoBodyWithGenericType() {
+		initClient(StringBodyService.class).executeMono(Mono.just("bodyValue"));
+
+		assertThat(getBodyElementType()).isEqualTo(new ParameterizedTypeReference<String>() {});
+	}
+
+	@Test  // gh-37897
+	void bodyWithMethodLevelTypeVariable() {
+		initClient(StringBodyService.class).executeMethodLevel("bodyValue");
+
+		assertThat(getBodyValue()).isEqualTo("bodyValue");
+		assertThat(getBodyValueType()).isNotNull();
+		assertThat(getBodyValueType().getType()).isInstanceOfSatisfying(TypeVariable.class,
+				typeVariable -> assertThat(typeVariable.getName()).isEqualTo("M"));
 	}
 
 	@Test
@@ -169,6 +184,10 @@ class RequestBodyArgumentResolverTests {
 	}
 
 
+	private <S> S initClient(Class<S> serviceType) {
+		return HttpServiceProxyFactory.builderFor(this.client).build().createClient(serviceType);
+	}
+
 	private @Nullable Object getBodyValue() {
 		return getReactiveRequestValues().getBodyValue();
 	}
@@ -225,6 +244,24 @@ class RequestBodyArgumentResolverTests {
 
 		@GetExchange
 		void executeNotRequestBody(String body);
+	}
+
+
+
+	private interface GenericBodyService<T> {
+
+		@GetExchange
+		void executeList(@RequestBody List<T> body);
+
+		@GetExchange
+		void executeMono(@RequestBody Mono<T> body);
+
+		@GetExchange
+		<M> void executeMethodLevel(@RequestBody M body);
+	}
+
+
+	private interface StringBodyService extends GenericBodyService<String> {
 	}
 
 }

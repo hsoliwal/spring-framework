@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
@@ -491,6 +480,7 @@ public class SpelParserConfiguration {
 	 * Return the maximum number of operations permitted during SpEL expression
 	 * evaluation.
 	 * @since 6.2.19
+	 * @see Builder#maximumOperations(int)
 	 */
 	public int getMaximumOperations() {
 		return this.maximumOperations;
@@ -593,7 +583,10 @@ public class SpelParserConfiguration {
 		 * for a system property or Spring property named
 		 * {@value #SPRING_EXPRESSION_COMPILER_MODE_PROPERTY_NAME}, or
 		 * {@link SpelCompilerMode#OFF} if that property is not set.
+		 * <p><strong>WARNING</strong>: Enabling compilation for expressions from
+		 * untrusted sources removes the safety guards supported in interpreted mode.
 		 * @param compilerMode the compiler mode to use; must not be {@code null}
+		 * @see org.springframework.expression.EvaluationContext#isCompilationSupported()
 		 */
 		public Builder compilerMode(SpelCompilerMode compilerMode) {
 			Assert.notNull(compilerMode, "'compilerMode' must not be null");
@@ -665,6 +658,10 @@ public class SpelParserConfiguration {
 		 * for a system property or Spring property named
 		 * {@value #SPRING_EXPRESSION_MAX_OPERATIONS_PROPERTY_NAME}, or
 		 * {@link #DEFAULT_MAX_OPERATIONS} if that property is not set.
+		 * <p>This limit applies to the number of operations performed &mdash; for
+		 * example, operator evaluations, property accesses, method invocations,
+		 * and each element processed by the selection and projection operators.
+		 * It does not take into account the cost of an individual operation.
 		 * @param maximumOperations the maximum number of operations; must be a
 		 * positive number
 		 */

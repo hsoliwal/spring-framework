@@ -1,17 +1,6 @@
 /*
- * Copyright 2026-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter.multipart;
@@ -53,6 +42,7 @@ import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.util.Assert;
 import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.MultiValueMap;
+import org.springframework.util.unit.DataSize;
 
 /**
  * Implementation of {@link HttpMessageConverter} to read and write
@@ -154,9 +144,9 @@ public class MultipartHttpMessageConverter implements SmartHttpMessageConverter<
 
 	private int maxHeadersSize = 10 * 1024;
 
-	private long maxDiskUsagePerPart = -1;
+	private long maxDiskUsagePerPart = DataSize.ofMegabytes(1).toBytes();
 
-	private int maxParts = -1;
+	private int maxParts = 50;
 
 
 	/**
@@ -300,9 +290,10 @@ public class MultipartHttpMessageConverter implements SmartHttpMessageConverter<
 	}
 
 	/**
-	 * Configure the maximum amount of disk space allowed for file parts.
-	 * <p>By default, this is set to -1, meaning that there is no maximum.
-	 * <p>Note that this property is ignored when
+	 * Configure the maximum amount of disk space allowed for file parts
+	 * where -1 means no limit.
+	 * <p>By default, this is set to 1MB.
+	 * <p><strong>Note:</strong> This property is ignored when
 	 * {@link #setMaxInMemorySize(int) maxInMemorySize} is set to -1.
 	 */
 	public void setMaxDiskUsagePerPart(long maxDiskUsagePerPart) {
@@ -310,8 +301,9 @@ public class MultipartHttpMessageConverter implements SmartHttpMessageConverter<
 	}
 
 	/**
-	 * Specify the maximum number of parts allowed in a given multipart request.
-	 * <p>By default, this is set to -1, meaning that there is no maximum.
+	 * Specify the maximum number of parts allowed in a given multipart request
+	 * where -1 means no limit.
+	 * <p>By default, this is set to 50.
 	 */
 	public void setMaxParts(int maxParts) {
 		this.maxParts = maxParts;
@@ -385,7 +377,7 @@ public class MultipartHttpMessageConverter implements SmartHttpMessageConverter<
 
 	@Override
 	public boolean canWrite(ResolvableType targetType, Class<?> valueClass, @Nullable MediaType mediaType) {
-		if (!MultiValueMap.class.isAssignableFrom(targetType.toClass())) {
+		if (!MultiValueMap.class.isAssignableFrom(valueClass)) {
 			return false;
 		}
 		if (mediaType == null || MediaType.ALL.equals(mediaType)) {

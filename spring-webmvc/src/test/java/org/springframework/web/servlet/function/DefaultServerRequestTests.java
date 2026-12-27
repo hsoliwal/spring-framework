@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
@@ -36,10 +25,13 @@ import java.util.Set;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.Part;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -53,6 +45,7 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.validation.BindException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.handler.PathPatternsTestUtils;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
 import org.springframework.web.testfixture.servlet.MockHttpSession;
@@ -423,6 +416,38 @@ class DefaultServerRequestTests {
 		);
 	}
 
+	@Test  // gh-37844
+	void bindToPropertiesWithNestingDepthExceeded() {
+		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
+		servletRequest.addParameter("foo.bar", "FOO");
+
+		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
+
+		assertThatExceptionOfType(ResponseStatusException.class)
+				.isThrownBy(() -> request.bind(PropertyInjection.class, binder -> binder.setMaxNestedPathDepth(0)))
+				.withCauseExactlyInstanceOf(PropertyPathDepthExceededException.class)
+				.satisfies(ex -> {
+					assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+					assertThat(ex.getReason()).isEqualTo("Nesting depth of request parameter exceeds the maximum");
+				});
+	}
+
+	@Test  // gh-37844
+	void bindToConstructorWithNestingDepthExceeded() {
+		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest("GET", "/", true);
+		servletRequest.addParameter("next.value", "enigma");
+
+		DefaultServerRequest request = new DefaultServerRequest(servletRequest, this.messageConverters);
+
+		assertThatExceptionOfType(ResponseStatusException.class)
+				.isThrownBy(() -> request.bind(Node.class, binder -> binder.setMaxNestedConstructorDepth(0)))
+				.withCauseExactlyInstanceOf(BeanInstantiationException.class)
+				.satisfies(ex -> {
+					assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+					assertThat(ex.getReason()).isEqualTo("Nesting depth of request parameter exceeds the maximum");
+				});
+	}
+
 	@ParameterizedHttpMethodTest
 	void checkNotModifiedTimestamp(String method) {
 		MockHttpServletRequest servletRequest = PathPatternsTestUtils.initRequest(method, "/", true);
@@ -674,6 +699,9 @@ class DefaultServerRequestTests {
 		public void setBar(String bar) {
 			this.bar = bar;
 		}
+	}
+
+	private record Node(@Nullable Node next, @Nullable String value) {
 	}
 
 	@SuppressWarnings("unused")

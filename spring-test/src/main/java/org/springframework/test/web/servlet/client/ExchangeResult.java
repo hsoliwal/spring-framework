@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.client;
@@ -92,13 +81,24 @@ public class ExchangeResult {
 		this.uriTemplate = uriTemplate;
 		this.requestBody = requestBody;
 		this.converterDelegate = converter;
-		// buffer response body in all cases, or connections might leak if expectations do not read the response
+
+		// Drain/buffer the response body, connections may leak if expectations do not read, and
+		// the response is closed after the exchange
 		bufferResponseBody();
 	}
 
 	ExchangeResult(ExchangeResult result) {
 		this(result.request, result.clientResponse, result.uriTemplate, result.requestBody, result.converterDelegate);
 		this.diagnosticsLogged = result.diagnosticsLogged;
+	}
+
+	private void bufferResponseBody() {
+		try {
+			StreamUtils.drain(this.clientResponse.getBody());
+		}
+		catch (IOException ex) {
+			throw new IllegalStateException("Failed to get response content: " + ex);
+		}
 	}
 
 
@@ -243,14 +243,6 @@ public class ExchangeResult {
 				formatBody(getResponseHeaders().getContentType(), getResponseBodyContent()) +"\n";
 	}
 
-	private void bufferResponseBody() {
-		try {
-			StreamUtils.drain(this.clientResponse.getBody());
-		}
-		catch (IOException ex) {
-			throw new IllegalStateException("Failed to get response content: " + ex);
-		}
-	}
 
 	private String formatStatus(HttpStatusCode statusCode) {
 		String result = statusCode.toString();

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.filter;
@@ -198,6 +187,27 @@ class ServerHttpObservationFilterTests {
 		this.response.setStatus(503);
 		asyncContext.complete();
 		assertThatHttpObservation().hasLowCardinalityKeyValue("status", "503").hasBeenStopped();
+	}
+
+	@Test
+	void shouldNotReportErrorAttributeAfterAsyncDispatchFailure() throws Exception {
+		IllegalStateException error = new IllegalStateException("test error");
+		ServletException wrapper = new ServletException(error);
+		this.request.setAsyncSupported(true);
+		this.request.startAsync();
+		this.filter.doFilter(this.request, this.response, this.mockFilterChain);
+		MockAsyncContext asyncContext = (MockAsyncContext) this.request.getAsyncContext();
+
+		this.request.setDispatcherType(DispatcherType.ASYNC);
+		assertThatThrownBy(() -> this.filter.doFilter(this.request, this.response, (request, response) -> {
+			throw wrapper;
+		})).isSameAs(wrapper);
+		// the container exposes the exception that escaped before completing
+		this.request.setAttribute(RequestDispatcher.ERROR_EXCEPTION, wrapper);
+		asyncContext.complete();
+
+		assertThatHttpObservation().hasError(error)
+				.hasLowCardinalityKeyValue("exception", "IllegalStateException");
 	}
 
 	@Test

@@ -1,29 +1,15 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.client.support;
 
 import java.net.URI;
-import java.util.ArrayList;
-import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
@@ -98,7 +84,7 @@ public final class RestClientAdapter implements HttpExchangeAdapter {
 		RestClient.RequestBodyUriSpec uriSpec = this.restClient.method(method);
 		RestClient.RequestBodySpec spec = setUri(uriSpec, values);
 		spec.headers(headers -> headers.putAll(values.getHeaders()));
-		setCookieHeader(spec, values);
+		spec.cookies(cookies -> cookies.putAll(values.getCookies()));
 		if (values.getApiVersion() != null) {
 			spec.apiVersion(values.getApiVersion());
 		}
@@ -126,17 +112,6 @@ public final class RestClientAdapter implements HttpExchangeAdapter {
 		}
 
 		throw new IllegalStateException("Neither full URL nor URI template");
-	}
-
-	private static void setCookieHeader(RestClient.RequestBodySpec spec, HttpRequestValues values) {
-		if (!values.getCookies().isEmpty()) {
-			List<String> cookies = new ArrayList<>();
-			values.getCookies().forEach((name, cookieValues) -> cookieValues.forEach(value -> {
-				HttpCookie cookie = new HttpCookie(name, value);
-				cookies.add(cookie.toString());
-			}));
-			spec.header(HttpHeaders.COOKIE, String.join("; ", cookies));
-		}
 	}
 
 	@SuppressWarnings("unchecked")

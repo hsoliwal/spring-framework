@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.client.support;
@@ -22,10 +11,13 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import mockwebserver3.MockResponse;
 import mockwebserver3.MockWebServer;
@@ -164,6 +156,24 @@ class WebClientAdapterTests {
 		ResponseEntity<Person> entity = initService(PersonClient.class).getEntity();
 
 		assertThat(entity.getBody().getName()).isEqualTo("Karl");
+	}
+
+	@Test  // gh-37897
+	void postPublisherBodyWithGenericType() throws Exception {
+		prepareResponse(r -> r.code(200));
+		initService(AnimalClient.class).postPublisherBody(Mono.just(List.of(new Cat("Tom")))).block(Duration.ofSeconds(5));
+
+		RecordedRequest request = this.server.takeRequest();
+		assertThat(request.getBody().utf8()).isEqualTo("[{\"@type\":\"cat\",\"name\":\"Tom\"}]");
+	}
+
+	@Test  // gh-37897
+	void postPublisherPartWithGenericType() throws Exception {
+		prepareResponse(r -> r.code(200));
+		initService(AnimalClient.class).postPublisherPart(Mono.just(List.of(new Cat("Tom")))).block(Duration.ofSeconds(5));
+
+		RecordedRequest request = this.server.takeRequest();
+		assertThat(request.getBody().utf8()).contains("[{\"@type\":\"cat\",\"name\":\"Tom\"}]");
 	}
 
 	@Test // gh-29624
@@ -409,6 +419,30 @@ class WebClientAdapterTests {
 
 
 	private interface PersonClient extends BaseClient<Person> {
+	}
+
+
+	@JsonTypeInfo(use = JsonTypeInfo.Id.NAME)
+	@JsonSubTypes(@JsonSubTypes.Type(value = Cat.class, name = "cat"))
+	interface Animal {
+	}
+
+
+	record Cat(String name) implements Animal {
+	}
+
+
+	private interface GenericClient<T> {
+
+		@PostExchange("/animals")
+		Mono<Void> postPublisherBody(@RequestBody Mono<List<T>> body);
+
+		@PostExchange("/animals")
+		Mono<Void> postPublisherPart(@RequestPart("animals") Mono<List<T>> animals);
+	}
+
+
+	private interface AnimalClient extends GenericClient<Animal> {
 	}
 
 }

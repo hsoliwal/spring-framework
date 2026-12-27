@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.bind.support;
@@ -20,6 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.beans.PropertyEditorRegistrar;
 import org.springframework.core.convert.ConversionService;
+import org.springframework.util.Assert;
 import org.springframework.validation.BindingErrorProcessor;
 import org.springframework.validation.MessageCodesResolver;
 import org.springframework.validation.Validator;
@@ -47,6 +37,8 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 
 	private @Nullable Boolean declarativeBinding;
 
+	private @Nullable Integer maxNestedPathDepth;
+
 	private @Nullable MessageCodesResolver messageCodesResolver;
 
 	private @Nullable BindingErrorProcessor bindingErrorProcessor;
@@ -63,9 +55,10 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	 * <p>If "true", a null path location will be populated with a default object value and traversed
 	 * instead of resulting in an exception. This flag also enables auto-growth of collection elements
 	 * when accessing an out-of-bounds index.
-	 * <p>Default is "true" on a standard DataBinder. Note that this feature is only supported
-	 * for bean property access (DataBinder's default mode), not for field access.
+	 * <p>Default is "true" on a standard DataBinder. Note that this feature is supported
+	 * for bean property access (DataBinder's default mode) and field access.
 	 * @see org.springframework.validation.DataBinder#initBeanPropertyAccess()
+	 * @see org.springframework.validation.DataBinder#initDirectFieldAccess()
 	 * @see org.springframework.validation.DataBinder#setAutoGrowNestedPaths
 	 */
 	public void setAutoGrowNestedPaths(boolean autoGrowNestedPaths) {
@@ -82,7 +75,9 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	/**
 	 * Set whether to use direct field access instead of bean property access.
 	 * <p>Default is {@code false}, using bean property access.
-	 * Switch this to {@code true} in order to enforce direct field access.
+	 * Switch this to {@code true} in order to enforce direct field access,
+	 * which binds to fields regardless of their visibility and bypasses
+	 * setter methods.
 	 * <p><b>NOTE: This is an advanced option for trusted scenarios.</b>
 	 * Do not use direct field access for data binding from untrusted sources.
 	 * @see org.springframework.validation.DataBinder#initDirectFieldAccess()
@@ -114,6 +109,28 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 	 */
 	public boolean isDeclarativeBinding() {
 		return (this.declarativeBinding != null ? this.declarativeBinding : false);
+	}
+
+	/**
+	 * Set the maximum nesting depth permitted for a nested property path as
+	 * described in
+	 * {@link org.springframework.validation.DataBinder#setMaxNestedPathDepth}.
+	 * <p>Default is {@link WebDataBinder#DEFAULT_MAX_NESTED_PATH_DEPTH}.
+	 * @param maxNestedPathDepth the maximum nesting depth; must not be negative
+	 * @since 7.1.1
+	 */
+	public void setMaxNestedPathDepth(int maxNestedPathDepth) {
+		Assert.isTrue(maxNestedPathDepth >= 0, "'maxNestedPathDepth' must not be negative");
+		this.maxNestedPathDepth = maxNestedPathDepth;
+	}
+
+	/**
+	 * Return the maximum nesting depth permitted for a nested property path.
+	 * @since 7.1.1
+	 */
+	public int getMaxNestedPathDepth() {
+		return (this.maxNestedPathDepth != null ? this.maxNestedPathDepth :
+				WebDataBinder.DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
 	/**
@@ -211,6 +228,9 @@ public class ConfigurableWebBindingInitializer implements WebBindingInitializer 
 		}
 		if (this.declarativeBinding != null) {
 			binder.setDeclarativeBinding(this.declarativeBinding);
+		}
+		if (this.maxNestedPathDepth != null) {
+			binder.setMaxNestedPathDepth(this.maxNestedPathDepth);
 		}
 		if (this.messageCodesResolver != null) {
 			binder.setMessageCodesResolver(this.messageCodesResolver);

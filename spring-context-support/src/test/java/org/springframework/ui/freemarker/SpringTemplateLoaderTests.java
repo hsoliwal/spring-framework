@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.ui.freemarker;
@@ -22,6 +11,8 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import org.springframework.core.io.DefaultResourceLoader;
 
@@ -50,6 +41,26 @@ class SpringTemplateLoaderTests {
 		SpringTemplateLoader loader = new SpringTemplateLoader(new DefaultResourceLoader(),
 				"file:" + templates.toAbsolutePath() + File.separator);
 		assertThat(loader.findTemplateSource("..\\other.txt")).isNull();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"..%2fother.txt", "..%2Fother.txt", "%2e%2e/other.txt", "%2E%2E/other.txt",
+			"..%5Cother.txt", "..%252fother.txt"})
+	void findTemplateSourceRejectsPercentEncodedPath(String name, @TempDir Path tempDir) throws Exception {
+		Path templates = Files.createDirectory(tempDir.resolve("templates"));
+		Files.writeString(tempDir.resolve("other.txt"), "other");
+		SpringTemplateLoader loader = new SpringTemplateLoader(new DefaultResourceLoader(),
+				"file:" + templates.toAbsolutePath() + File.separator);
+		assertThat(loader.findTemplateSource(name)).isNull();
+	}
+
+	@Test
+	void findTemplateSourceResolvesTemplateWithPercentCharacter(@TempDir Path tempDir) throws Exception {
+		Path templates = Files.createDirectory(tempDir.resolve("templates"));
+		Files.writeString(templates.resolve("100%.ftl"), "Hello");
+		SpringTemplateLoader loader = new SpringTemplateLoader(new DefaultResourceLoader(),
+				"file:" + templates.toAbsolutePath() + File.separator);
+		assertThat(loader.findTemplateSource("100%.ftl")).isNotNull();
 	}
 
 }

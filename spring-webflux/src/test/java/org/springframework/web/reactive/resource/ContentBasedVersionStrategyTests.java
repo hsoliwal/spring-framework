@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.resource;
@@ -52,6 +41,25 @@ class ContentBasedVersionStrategyTests {
 
 		assertThat(this.strategy.extractVersion(path)).isEqualTo(hash);
 		assertThat(this.strategy.extractVersion("foo/bar.css")).isNull();
+	}
+
+	@Test
+	void extractVersionWithMultipleHyphensAndDots() {
+		assertThat(this.strategy.extractVersion("css/foo-bar-abc123.min.css")).isEqualTo("abc123.min");
+		assertThat(this.strategy.extractVersion("css/foo-1.0.css")).isEqualTo("1.0");
+		assertThat(this.strategy.extractVersion("css/foo.css-abc")).isNull();
+		assertThat(this.strategy.extractVersion("css/foo-abc")).isNull();
+	}
+
+	@Test
+	void extractVersionIgnoresEmptyVersion() {
+		assertThat(this.strategy.extractVersion("css/foo-.css")).isNull();
+	}
+
+	@Test
+	void extractVersionIgnoresHyphensInDirectories() {
+		assertThat(this.strategy.extractVersion("font-awesome/css/foo.css")).isNull();
+		assertThat(this.strategy.extractVersion("font-awesome/css/foo-abc123.css")).isEqualTo("abc123");
 	}
 
 	@Test

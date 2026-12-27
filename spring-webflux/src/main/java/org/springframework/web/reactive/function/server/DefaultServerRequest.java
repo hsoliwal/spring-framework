@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.server;
@@ -34,6 +23,8 @@ import org.jspecify.annotations.Nullable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.codec.DecodingException;
@@ -252,6 +243,8 @@ class DefaultServerRequest implements ServerRequest {
 			ServerWebExchange exchange = exchange();
 			return dataBinder.construct(exchange)
 					.then(dataBinder.bind(exchange))
+					.onErrorMap(DefaultServerRequest::isNestingDepthExceeded, ex -> new ServerWebInputException(
+							"Nesting depth of request parameter exceeds the maximum", null, ex))
 					.then(Mono.defer(() -> {
 						BindingResult bindingResult = dataBinder.getBindingResult();
 						if (bindingResult.hasErrors()) {
@@ -263,6 +256,12 @@ class DefaultServerRequest implements ServerRequest {
 						}
 					}));
 		});
+	}
+
+	private static boolean isNestingDepthExceeded(Throwable ex) {
+		return (ex instanceof PropertyPathDepthExceededException ||
+				(ex instanceof BeanInstantiationException &&
+						ex.getCause() instanceof PropertyPathDepthExceededException));
 	}
 
 	@Override

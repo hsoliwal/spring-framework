@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.build;
@@ -33,6 +22,7 @@ import org.gradle.api.plugins.JavaBasePlugin;
 import org.gradle.api.plugins.quality.Checkstyle;
 import org.gradle.api.plugins.quality.CheckstyleExtension;
 import org.gradle.api.plugins.quality.CheckstylePlugin;
+import org.gradle.api.tasks.SourceSetContainer;
 
 /**
  * {@link Plugin} that applies conventions for checkstyle.
@@ -55,13 +45,33 @@ public class CheckstyleConventions {
 			project.getTasks().withType(Checkstyle.class).forEach(checkstyle -> checkstyle.getMaxHeapSize()
 					.set("checkstyleNohttp".equals(checkstyle.getName()) ? "1536m" : "1g"));
 			CheckstyleExtension checkstyle = project.getExtensions().getByType(CheckstyleExtension.class);
-			checkstyle.setToolVersion("14.4.0");
+			checkstyle.setToolVersion("14.5.0");
 			checkstyle.getConfigDirectory().set(project.getRootProject().file("src/checkstyle"));
 			String version = SpringJavaFormatPlugin.class.getPackage().getImplementationVersion();
 			DependencySet checkstyleDependencies = project.getConfigurations().getByName("checkstyle").getDependencies();
 			checkstyleDependencies.add(
 					project.getDependencies().create("io.spring.javaformat:spring-javaformat-checkstyle:" + version));
+			includeKotlinSources(project);
 		});
+	}
+
+	/**
+	 * Checkstyle only processes Java sources by default. Add the Kotlin sources of
+	 * each source set so that file-level checks, such as the license header, apply to
+	 * them as well.
+	 */
+	private static void includeKotlinSources(Project project) {
+		SourceSetContainer sourceSets = project.getExtensions().getByType(SourceSetContainer.class);
+		sourceSets.all(sourceSet -> {
+			String taskName = "checkstyle" + capitalize(sourceSet.getName());
+			project.getTasks().withType(Checkstyle.class).matching(task -> task.getName().equals(taskName))
+					.configureEach(task -> task.source(project.fileTree("src/" + sourceSet.getName() + "/kotlin",
+							tree -> tree.include("**/*.kt"))));
+		});
+	}
+
+	private static String capitalize(String name) {
+		return Character.toUpperCase(name.charAt(0)) + name.substring(1);
 	}
 
 	private static void configureNoHttpPlugin(Project project) {

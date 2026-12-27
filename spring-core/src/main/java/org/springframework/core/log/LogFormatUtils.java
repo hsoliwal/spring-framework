@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.log;
@@ -80,13 +69,24 @@ public abstract class LogFormatUtils {
 			result = StringUtils.truncate(result, maxLength);
 		}
 		if (replaceNewlinesAndControlCharacters) {
-			result = NEWLINE_PATTERN.matcher(result).replaceAll("<EOL>");
-			result = CONTROL_CHARACTER_PATTERN.matcher(result).replaceAll("?");
+			result = sanitizeValue(result);
 		}
 		if (value instanceof CharSequence) {
 			result = "\"" + result + "\"";
 		}
 		return result;
+	}
+
+	/**
+	 * Replace newline characters with {@code "<EOL>"} and remaining control
+	 * characters with {@code "?"}.
+	 * @param value the value to sanitize
+	 * @return the resulting value
+	 * @since 7.0.12
+	 */
+	public static String sanitizeValue(String value) {
+		String result = NEWLINE_PATTERN.matcher(value).replaceAll("<EOL>");
+		return CONTROL_CHARACTER_PATTERN.matcher(result).replaceAll("?");
 	}
 
 	/**

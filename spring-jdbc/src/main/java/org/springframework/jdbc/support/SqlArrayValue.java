@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.support;
@@ -40,18 +29,18 @@ public class SqlArrayValue implements SqlValue {
 
 	private final String typeName;
 
-	private final Object[] elements;
+	private final @Nullable Object[] elements;
 
 	private @Nullable Array array;
 
 
 	/**
-	 * Create a new {@code SqlArrayValue} for the given type name and elements.
-	 * @param typeName the SQL name of the type the elements of the array map to
+	 * Create a new {@code SqlArrayValue} for the given type name and array elements.
+	 * @param typeName the SQL name of the type that the elements of the array map to
 	 * @param elements the elements to populate the {@code Array} object with
 	 * @see java.sql.Connection#createArrayOf
 	 */
-	public SqlArrayValue(String typeName, Object... elements) {
+	public SqlArrayValue(String typeName, @Nullable Object... elements) {
 		Assert.notNull(typeName, "Type name must not be null");
 		Assert.notNull(elements, "Elements array must not be null");
 		this.typeName = typeName;

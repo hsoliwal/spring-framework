@@ -1,22 +1,12 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.context.annotation
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.BeanRegistrarDsl
@@ -85,6 +75,33 @@ class BeanRegistrarDslConfigurationTests {
 	}
 
 	@Test
+	fun scopedBeanRegistrar() {
+		val context = AnnotationConfigApplicationContext(ScopedBeanRegistrarKotlinConfiguration::class.java)
+		assertThat(context.getBeanDefinition("foo").scope).isEqualTo("custom")
+		assertThat(context.getBeanDefinition("bar").scope).isEqualTo("custom")
+		val initName = context.getBeanNamesForType(Init::class.java).single()
+		assertThat(context.getBeanDefinition(initName).scope).isEqualTo("custom")
+		val bazName = context.getBeanNamesForType(Baz::class.java).single()
+		assertThat(context.getBeanDefinition(bazName).scope).isEqualTo("custom")
+	}
+
+	@Test
+	fun prototypeAndScopeAreMutuallyExclusive() {
+		val registrars = listOf(
+			BeanRegistrarDsl({ registerBean<Foo>(name = "foo", prototype = true, scope = "custom") }),
+			BeanRegistrarDsl({ registerBean<Foo>(prototype = true, scope = "custom") }),
+			BeanRegistrarDsl({ registerBean(name = "foo", prototype = true, scope = "custom") { Foo() } }),
+			BeanRegistrarDsl({ registerBean(prototype = true, scope = "custom") { Foo() } })
+		)
+		assertThat(registrars).allSatisfy({ registrar ->
+			val context = AnnotationConfigApplicationContext()
+			context.register(registrar)
+			assertThatIllegalArgumentException().isThrownBy { context.refresh() }
+				.withMessage("'prototype' and 'scope' must not both be specified")
+		})
+	}
+
+	@Test
 	fun containsBean() {
 		AnnotationConfigApplicationContext(ContainsBeanRegistrarKotlinConfiguration::class.java)
 	}
@@ -150,6 +167,19 @@ class BeanRegistrarDslConfigurationTests {
 
 	private class ChainedBeanRegistrar : BeanRegistrarDsl({
 		register(SampleBeanRegistrar())
+	})
+
+	@Configuration
+	@Import(ScopedBeanRegistrar::class)
+	internal class ScopedBeanRegistrarKotlinConfiguration
+
+	private class ScopedBeanRegistrar : BeanRegistrarDsl({
+		registerBean<Foo>(name = "foo", scope = "custom")
+		registerBean(name = "bar", scope = "custom") {
+			Bar(bean<Foo>())
+		}
+		registerBean<Init>(scope = "custom")
+		registerBean(scope = "custom") { Baz("Hello World!") }
 	})
 
 	@Configuration

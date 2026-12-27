@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.smile;
@@ -101,9 +90,8 @@ public class JacksonSmileEncoder extends AbstractJacksonEncoder<SmileMapper> {
 
 	/**
 	 * Return the separator to use for the given mime type.
-	 * <p>By default, this method returns a single byte 0 if the given
-	 * mime type is one of the configured {@link #setStreamingMediaTypes(List)
-	 * streaming} mime types.
+	 * <p>By default, this method returns a single byte 0 if the given mime type
+	 * is one of the configured {@link #setStreamingMediaTypes streaming} mime types.
 	 */
 	@Override
 	protected byte @Nullable [] getStreamingMediaTypeSeparator(@Nullable MimeType mimeType) {

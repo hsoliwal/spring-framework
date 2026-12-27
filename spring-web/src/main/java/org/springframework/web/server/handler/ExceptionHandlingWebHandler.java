@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.server.handler;
@@ -24,7 +13,6 @@ import reactor.core.publisher.Mono;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.http.server.reactive.ServerHttpRequest;
-import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebExceptionHandler;
 import org.springframework.web.server.WebHandler;
@@ -99,10 +87,8 @@ public class ExceptionHandlingWebHandler extends WebHandlerDecorator {
 		@Override
 		public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {
 			ServerHttpRequest request = exchange.getRequest();
-			String rawQuery = request.getURI().getRawQuery();
-			String query = StringUtils.hasText(rawQuery) ? "?" + rawQuery : "";
 			HttpMethod httpMethod = request.getMethod();
-			String description = "HTTP " + httpMethod + " \"" + request.getPath() + query + "\"";
+			String description = "HTTP " + httpMethod + " \"" + request.getPath() + "\"";
 			return Mono.<Void>error(ex).checkpoint(description + " [ExceptionHandlingWebHandler]");
 		}
 	}

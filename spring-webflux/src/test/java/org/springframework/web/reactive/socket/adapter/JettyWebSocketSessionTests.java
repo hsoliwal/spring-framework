@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.socket.adapter;
@@ -85,6 +74,17 @@ class JettyWebSocketSessionTests {
 		ArgumentCaptor<Boolean> last = ArgumentCaptor.forClass(Boolean.class);
 		verify(this.nativeSession, times(3)).sendPartialBinary(any(ByteBuffer.class), last.capture(), any(Callback.class));
 		assertThat(last.getAllValues()).containsExactly(false, false, true);
+	}
+
+	@Test
+	void toStringExcludesQuery() {
+		HandshakeInfo info = new HandshakeInfo(
+				URI.create("ws://example.org/ws?q=123"), new HttpHeaders(), Mono.empty(), null);
+		JettyWebSocketSession session = new JettyWebSocketSession(
+				this.nativeSession, info, DefaultDataBufferFactory.sharedInstance);
+
+		assertThat(info.toString()).isEqualTo("HandshakeInfo[uri=ws://example.org/ws]");
+		assertThat(session.toString()).endsWith(", uri=ws://example.org/ws]");
 	}
 
 	private void succeedOnSendPartialBinary() {
