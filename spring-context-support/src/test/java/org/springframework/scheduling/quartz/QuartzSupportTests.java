@@ -1,27 +1,19 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.scheduling.quartz;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.DataSource;
 
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
@@ -102,7 +94,7 @@ class QuartzSupportTests {
 	@EnabledForTestGroups(LONG_RUNNING)
 	void schedulerWithTaskExecutor() throws Exception {
 		CountingTaskExecutor taskExecutor = new CountingTaskExecutor();
-		DummyJob.count = 0;
+		DummyJob.count.set(0);
 
 		JobDetailImpl jobDetail = new JobDetailImpl();
 		jobDetail.setDurability(true);
@@ -124,9 +116,10 @@ class QuartzSupportTests {
 		bean.afterPropertiesSet();
 		bean.start();
 
-		Thread.sleep(500);
-		assertThat(DummyJob.count).as("DummyJob should have been executed at least once.").isGreaterThan(0);
-		assertThat(taskExecutor.count).isEqualTo(DummyJob.count);
+		Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+			assertThat(DummyJob.count).as("DummyJob should have been executed at least once.").hasPositiveValue();
+			assertThat(taskExecutor.count).hasValue(DummyJob.count.get());
+		});
 
 		bean.destroy();
 	}
@@ -142,8 +135,8 @@ class QuartzSupportTests {
 	@Test
 	@EnabledForTestGroups(LONG_RUNNING)
 	void schedulerWithQuartzJobBean() throws Exception {
-		DummyJob.param = 0;
-		DummyJob.count = 0;
+		DummyJobBean.param = 0;
+		DummyJobBean.count.set(0);
 
 		JobDetailImpl jobDetail = new JobDetailImpl();
 		jobDetail.setDurability(true);
@@ -165,9 +158,10 @@ class QuartzSupportTests {
 		bean.afterPropertiesSet();
 		bean.start();
 
-		Thread.sleep(500);
-		assertThat(DummyJobBean.param).isEqualTo(10);
-		assertThat(DummyJobBean.count).isGreaterThan(0);
+		Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+			assertThat(DummyJobBean.param).isEqualTo(10);
+			assertThat(DummyJobBean.count).hasPositiveValue();
+		});
 
 		bean.destroy();
 	}
@@ -176,7 +170,7 @@ class QuartzSupportTests {
 	@EnabledForTestGroups(LONG_RUNNING)
 	void schedulerWithSpringBeanJobFactory() throws Exception {
 		DummyJob.param = 0;
-		DummyJob.count = 0;
+		DummyJob.count.set(0);
 
 		JobDetailImpl jobDetail = new JobDetailImpl();
 		jobDetail.setDurability(true);
@@ -200,9 +194,10 @@ class QuartzSupportTests {
 		bean.afterPropertiesSet();
 		bean.start();
 
-		Thread.sleep(500);
-		assertThat(DummyJob.param).isEqualTo(10);
-		assertThat(DummyJob.count).as("DummyJob should have been executed at least once.").isGreaterThan(0);
+		Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+			assertThat(DummyJob.param).isEqualTo(10);
+			assertThat(DummyJob.count).as("DummyJob should have been executed at least once.").hasPositiveValue();
+		});
 
 		bean.destroy();
 	}
@@ -211,7 +206,7 @@ class QuartzSupportTests {
 	@EnabledForTestGroups(LONG_RUNNING)
 	void schedulerWithSpringBeanJobFactoryAndParamMismatchNotIgnored() throws Exception {
 		DummyJob.param = 0;
-		DummyJob.count = 0;
+		DummyJob.count.set(0);
 
 		JobDetailImpl jobDetail = new JobDetailImpl();
 		jobDetail.setDurability(true);
@@ -238,7 +233,7 @@ class QuartzSupportTests {
 
 		Thread.sleep(500);
 		assertThat(DummyJob.param).isEqualTo(0);
-		assertThat(DummyJob.count).isEqualTo(0);
+		assertThat(DummyJob.count).hasValue(0);
 
 		bean.destroy();
 	}
@@ -247,7 +242,7 @@ class QuartzSupportTests {
 	@EnabledForTestGroups(LONG_RUNNING)
 	void schedulerWithSpringBeanJobFactoryAndQuartzJobBean() throws Exception {
 		DummyJobBean.param = 0;
-		DummyJobBean.count = 0;
+		DummyJobBean.count.set(0);
 
 		JobDetailImpl jobDetail = new JobDetailImpl();
 		jobDetail.setDurability(true);
@@ -270,9 +265,10 @@ class QuartzSupportTests {
 		bean.afterPropertiesSet();
 		bean.start();
 
-		Thread.sleep(500);
-		assertThat(DummyJobBean.param).isEqualTo(10);
-		assertThat(DummyJobBean.count).isGreaterThan(0);
+		Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+			assertThat(DummyJobBean.param).isEqualTo(10);
+			assertThat(DummyJobBean.count).hasPositiveValue();
+		});
 
 		bean.destroy();
 	}
@@ -281,7 +277,7 @@ class QuartzSupportTests {
 	@EnabledForTestGroups(LONG_RUNNING)
 	void schedulerWithSpringBeanJobFactoryAndJobSchedulingData() throws Exception {
 		DummyJob.param = 0;
-		DummyJob.count = 0;
+		DummyJob.count.set(0);
 
 		SchedulerFactoryBean bean = new SchedulerFactoryBean();
 		bean.setJobFactory(new SpringBeanJobFactory());
@@ -289,9 +285,10 @@ class QuartzSupportTests {
 		bean.afterPropertiesSet();
 		bean.start();
 
-		Thread.sleep(500);
-		assertThat(DummyJob.param).isEqualTo(10);
-		assertThat(DummyJob.count).as("DummyJob should have been executed at least once.").isGreaterThan(0);
+		Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+			assertThat(DummyJob.param).isEqualTo(10);
+			assertThat(DummyJob.count).as("DummyJob should have been executed at least once.").hasPositiveValue();
+		});
 
 		bean.destroy();
 	}
@@ -325,12 +322,12 @@ class QuartzSupportTests {
 			QuartzTestBean exportService = (QuartzTestBean) ctx.getBean("exportService");
 			QuartzTestBean importService = (QuartzTestBean) ctx.getBean("importService");
 
-			Thread.sleep(400);
-
-			assertThat(exportService.getImportCount()).as("doImport called exportService").isEqualTo(0);
-			assertThat(exportService.getExportCount()).as("doExport not called on exportService").isEqualTo(2);
-			assertThat(importService.getImportCount()).as("doImport not called on importService").isEqualTo(2);
-			assertThat(importService.getExportCount()).as("doExport called on importService").isEqualTo(0);
+			Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+				assertThat(exportService.getImportCount()).as("doImport called exportService").isEqualTo(0);
+				assertThat(exportService.getExportCount()).as("doExport not called on exportService").isEqualTo(2);
+				assertThat(importService.getImportCount()).as("doImport not called on importService").isEqualTo(2);
+				assertThat(importService.getExportCount()).as("doExport called on importService").isEqualTo(0);
+			});
 		}
 	}
 
@@ -341,12 +338,12 @@ class QuartzSupportTests {
 			QuartzTestBean exportService = (QuartzTestBean) ctx.getBean("exportService");
 			QuartzTestBean importService = (QuartzTestBean) ctx.getBean("importService");
 
-			Thread.sleep(400);
-
-			assertThat(exportService.getImportCount()).as("doImport called exportService").isEqualTo(0);
-			assertThat(exportService.getExportCount()).as("doExport not called on exportService").isEqualTo(2);
-			assertThat(importService.getImportCount()).as("doImport not called on importService").isEqualTo(2);
-			assertThat(importService.getExportCount()).as("doExport called on importService").isEqualTo(0);
+			Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+				assertThat(exportService.getImportCount()).as("doImport called exportService").isEqualTo(0);
+				assertThat(exportService.getExportCount()).as("doExport not called on exportService").isEqualTo(2);
+				assertThat(importService.getImportCount()).as("doImport not called on importService").isEqualTo(2);
+				assertThat(importService.getExportCount()).as("doExport called on importService").isEqualTo(0);
+			});
 		}
 	}
 
@@ -386,7 +383,7 @@ class QuartzSupportTests {
 	@Test
 	void schedulerWithHsqlDataSource() {
 		DummyJob.param = 0;
-		DummyJob.count = 0;
+		DummyJob.count.set(0);
 
 		try (ClassPathXmlApplicationContext ctx = context("databasePersistence.xml")) {
 			JdbcTemplate jdbcTemplate = new JdbcTemplate(ctx.getBean(DataSource.class));
@@ -425,11 +422,11 @@ class QuartzSupportTests {
 
 	private static class CountingTaskExecutor implements TaskExecutor {
 
-		private int count;
+		private final AtomicInteger count = new AtomicInteger();
 
 		@Override
 		public void execute(Runnable task) {
-			this.count++;
+			this.count.incrementAndGet();
 			task.run();
 		}
 	}
@@ -437,9 +434,9 @@ class QuartzSupportTests {
 
 	private static class DummyJob implements Job {
 
-		private static int param;
+		private static volatile int param;
 
-		private static int count;
+		private static final AtomicInteger count = new AtomicInteger();
 
 		@SuppressWarnings("unused")
 		// Must be public
@@ -452,16 +449,16 @@ class QuartzSupportTests {
 
 		@Override
 		public synchronized void execute(JobExecutionContext jobExecutionContext) {
-			count++;
+			count.incrementAndGet();
 		}
 	}
 
 
 	private static class DummyJobBean extends QuartzJobBean {
 
-		private static int param;
+		private static volatile int param;
 
-		private static int count;
+		private static final AtomicInteger count = new AtomicInteger();
 
 		@SuppressWarnings("unused")
 		public void setParam(int value) {
@@ -473,7 +470,7 @@ class QuartzSupportTests {
 
 		@Override
 		protected synchronized void executeInternal(JobExecutionContext jobExecutionContext) {
-			count++;
+			count.incrementAndGet();
 		}
 	}
 

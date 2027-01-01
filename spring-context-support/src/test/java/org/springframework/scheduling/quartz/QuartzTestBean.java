@@ -1,45 +1,36 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.scheduling.quartz;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * @author Rob Harrop
  */
 public class QuartzTestBean {
 
-	private int importCount;
+	private final AtomicInteger importCount = new AtomicInteger();
 
-	private int exportCount;
+	private final AtomicInteger exportCount = new AtomicInteger();
 
 
 	public void doImport() {
-		++importCount;
+		importCount.incrementAndGet();
 	}
 
 	public void doExport() {
-		++exportCount;
+		exportCount.incrementAndGet();
 	}
 
 	public int getImportCount() {
-		return importCount;
+		return importCount.get();
 	}
 
 	public int getExportCount() {
-		return exportCount;
+		return exportCount.get();
 	}
 
 }

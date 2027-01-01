@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.reactive.server;
@@ -34,7 +23,6 @@ import com.jayway.jsonpath.Configuration;
 import com.jayway.jsonpath.spi.mapper.MappingProvider;
 import org.hamcrest.Matcher;
 import org.hamcrest.MatcherAssert;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
@@ -608,9 +596,9 @@ class DefaultWebTestClient implements WebTestClient {
 			return self();
 		}
 
+		@SuppressWarnings("removal")
 		@Override
-		@SuppressWarnings({"NullAway", "removal"}) // https://github.com/uber/NullAway/issues/1129
-		public <T extends S, R> T value(Function<@Nullable B, @Nullable R> bodyMapper, Matcher<? super @Nullable R> matcher) {
+		public <T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Matcher<? super R> matcher) {
 			this.result.assertWithDiagnostics(() -> {
 				B body = this.result.getResponseBody();
 				MatcherAssert.assertThat(bodyMapper.apply(body), matcher);
@@ -625,7 +613,7 @@ class DefaultWebTestClient implements WebTestClient {
 		}
 
 		@Override
-		public <T extends S, R> T value(@NonNull Function<@Nullable B, @Nullable R> bodyMapper, Consumer<? super R> consumer) {
+		public <T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Consumer<? super R> consumer) {
 			this.result.assertWithDiagnostics(() -> {
 				B body = this.result.getResponseBody();
 				consumer.accept(bodyMapper.apply(body));

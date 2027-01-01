@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.support;
@@ -157,9 +146,11 @@ public abstract class AbstractJsonPathAssertions<B> {
 
 	/**
 	 * Consume the result of the JSONPath evaluation.
+	 * <p>The consumer is invoked with {@code null} if the value at the given path
+	 * is {@code null}.
 	 */
 	@SuppressWarnings("unchecked")
-	public <T> B value(Consumer<T> consumer) {
+	public <T> B value(Consumer<@Nullable T> consumer) {
 		Object value = this.pathHelper.evaluateJsonPath(this.content);
 		consumer.accept((T) value);
 		return this.bodySpec;
@@ -167,8 +158,10 @@ public abstract class AbstractJsonPathAssertions<B> {
 
 	/**
 	 * Consume the result of the JSONPath evaluation and provide a target class.
+	 * <p>The consumer is invoked with {@code null} if the value at the given path
+	 * is {@code null}.
 	 */
-	public <T> B value(Class<T> targetType, Consumer<T> consumer) {
+	public <T> B value(Class<T> targetType, Consumer<@Nullable T> consumer) {
 		T value = this.pathHelper.evaluateJsonPath(this.content, targetType);
 		consumer.accept(value);
 		return this.bodySpec;
@@ -176,8 +169,10 @@ public abstract class AbstractJsonPathAssertions<B> {
 
 	/**
 	 * Consume the result of the JSONPath evaluation and provide a parameterized type.
+	 * <p>The consumer is invoked with {@code null} if the value at the given path
+	 * is {@code null}.
 	 */
-	public <T> B value(ParameterizedTypeReference<T> targetType, Consumer<T> consumer) {
+	public <T> B value(ParameterizedTypeReference<T> targetType, Consumer<@Nullable T> consumer) {
 		T value = this.pathHelper.evaluateJsonPath(this.content, targetType);
 		consumer.accept(value);
 		return this.bodySpec;

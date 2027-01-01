@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.support;
@@ -27,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
+import java.sql.SQLType;
 import java.sql.Statement;
 import java.sql.Types;
 import java.util.HashMap;
@@ -40,6 +30,7 @@ import org.jspecify.annotations.Nullable;
 
 import org.springframework.jdbc.CannotGetJdbcConnectionException;
 import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.util.Assert;
 import org.springframework.util.NumberUtils;
 import org.springframework.util.StringUtils;
 
@@ -478,6 +469,19 @@ public abstract class JdbcUtils {
 	 */
 	public static @Nullable String resolveTypeName(int sqlType) {
 		return typeNames.get(sqlType);
+	}
+
+	/**
+	 * Return the vendor type number of the given {@link SQLType}.
+	 * @param sqlType the SQLType instance
+	 * @return the vendor type number
+	 * @throws IllegalArgumentException if {@link SQLType#getVendorTypeNumber()} returned {@code null}
+	 * @since 7.1.1
+	 */
+	public static int asTypeNumber(SQLType sqlType) {
+		Integer number = sqlType.getVendorTypeNumber();
+		Assert.notNull(number, "Invalid SQLType without vendor type number");
+		return number;
 	}
 
 	/**

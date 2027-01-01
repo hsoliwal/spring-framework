@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.resource;
@@ -145,18 +134,18 @@ public class EncodedResourceResolver extends AbstractResourceResolver {
 			return resource;
 		}
 
-		for (String acceptedCoding : acceptedCodings) {
-			if (this.contentCodings.contains(acceptedCoding)) {
+		for (String contentCoding : this.contentCodings) {
+			if (acceptedCodings.contains(contentCoding)) {
 				try {
-					String extension = getExtension(acceptedCoding);
-					Resource encoded = new EncodedResource(resource, acceptedCoding, extension);
+					String extension = getExtension(contentCoding);
+					Resource encoded = new EncodedResource(resource, contentCoding, extension);
 					if (encoded.exists()) {
 						return encoded;
 					}
 				}
 				catch (IOException ex) {
 					if (logger.isTraceEnabled()) {
-						logger.trace("No " + acceptedCoding + " resource for [" + resource.getFilename() + "]", ex);
+						logger.trace("No " + contentCoding + " resource for [" + resource.getFilename() + "]", ex);
 					}
 				}
 			}

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.util;
@@ -339,7 +328,8 @@ public class JsonPathExpectationsHelper {
 	/**
 	 * Evaluate the JSON path and return the resulting value.
 	 * @param content the content to evaluate against
-	 * @return the result of the evaluation
+	 * @return the result of the evaluation, or {@code null} if the value at the
+	 * given path is {@code null}
 	 * @throws AssertionError if the evaluation fails
 	 */
 	public @Nullable Object evaluateJsonPath(String content) {
@@ -358,10 +348,11 @@ public class JsonPathExpectationsHelper {
 	 * handle more complex object structures.
 	 * @param content the content to evaluate against
 	 * @param targetType the requested target type
-	 * @return the result of the evaluation
+	 * @return the result of the evaluation, or {@code null} if the value at the
+	 * given path is {@code null}
 	 * @throws AssertionError if the evaluation fails
 	 */
-	public <T> T evaluateJsonPath(String content, Class<T> targetType) {
+	public <T> @Nullable T evaluateJsonPath(String content, Class<T> targetType) {
 		return evaluateExpression(content, context -> context.read(this.expression, targetType));
 	}
 
@@ -373,11 +364,12 @@ public class JsonPathExpectationsHelper {
 	 * generic types.
 	 * @param content the content to evaluate against
 	 * @param targetType the requested target type
-	 * @return the result of the evaluation
+	 * @return the result of the evaluation, or {@code null} if the value at the
+	 * given path is {@code null}
 	 * @throws AssertionError if the evaluation fails
 	 * @since 6.2
 	 */
-	public <T> T evaluateJsonPath(String content, ParameterizedTypeReference<T> targetType) {
+	public <T> @Nullable T evaluateJsonPath(String content, ParameterizedTypeReference<T> targetType) {
 		return evaluateExpression(content, context ->
 				context.read(this.expression, new TypeRefAdapter<>(targetType)));
 	}
@@ -396,7 +388,7 @@ public class JsonPathExpectationsHelper {
 		return !this.jsonPath.isDefinite();
 	}
 
-	private <T> T evaluateExpression(String content, Function<DocumentContext, T> action) {
+	private <T> @Nullable T evaluateExpression(String content, Function<DocumentContext, @Nullable T> action) {
 		try {
 			DocumentContext context = JsonPath.parse(content, this.configuration);
 			return action.apply(context);

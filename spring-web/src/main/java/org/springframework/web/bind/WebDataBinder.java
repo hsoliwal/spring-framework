@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.bind;
@@ -87,6 +76,17 @@ public class WebDataBinder extends DataBinder {
 	 */
 	public static final String DEFAULT_FIELD_DEFAULT_PREFIX = "!";
 
+	/**
+	 * Default maximum nesting depth for nested property paths in web data
+	 * binding: {@value}.
+	 * <p>For example, {@code "order.customer.address.country.region.name"} has
+	 * a nesting depth of 5.
+	 * @since 7.1.1
+	 * @see #setMaxNestedPathDepth(int)
+	 */
+	public static final int DEFAULT_MAX_NESTED_PATH_DEPTH = 5;
+
+
 	private @Nullable String fieldMarkerPrefix = DEFAULT_FIELD_MARKER_PREFIX;
 
 	private @Nullable String fieldDefaultPrefix = DEFAULT_FIELD_DEFAULT_PREFIX;
@@ -102,6 +102,7 @@ public class WebDataBinder extends DataBinder {
 	 */
 	public WebDataBinder(@Nullable Object target) {
 		super(target);
+		setMaxNestedPathDepth(DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
 	/**
@@ -112,8 +113,26 @@ public class WebDataBinder extends DataBinder {
 	 */
 	public WebDataBinder(@Nullable Object target, String objectName) {
 		super(target, objectName);
+		setMaxNestedPathDepth(DEFAULT_MAX_NESTED_PATH_DEPTH);
 	}
 
+
+	/**
+	 * Specify the maximum nesting depth permitted for a nested property path
+	 * in the name of a request parameter.
+	 * <p>As of 7.1.1, the default for web data binding is
+	 * {@value #DEFAULT_MAX_NESTED_PATH_DEPTH}, in contrast to a plain
+	 * {@link DataBinder}.
+	 * <p>See {@link DataBinder#setMaxNestedPathDepth(int)} for details.
+	 * @param maxNestedPathDepth the maximum nesting depth; must not be negative
+	 * @since 7.1
+	 * @see #DEFAULT_MAX_NESTED_PATH_DEPTH
+	 * @see #setMaxNestedConstructorDepth(int)
+	 */
+	@Override
+	public void setMaxNestedPathDepth(int maxNestedPathDepth) {
+		super.setMaxNestedPathDepth(maxNestedPathDepth);
+	}
 
 	/**
 	 * Specify a prefix that can be used for parameters that mark potentially
@@ -251,7 +270,8 @@ public class WebDataBinder extends DataBinder {
 			for (PropertyValue pv : pvArray) {
 				if (pv.getName().startsWith(fieldDefaultPrefix)) {
 					String field = pv.getName().substring(fieldDefaultPrefix.length());
-					if (isAllowed(field) && getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
+					if (checkNestedPathDepth(field) && isAllowed(field) &&
+							getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
 						mpvs.add(field, pv.getValue());
 					}
 					mpvs.removePropertyValue(pv);
@@ -279,7 +299,8 @@ public class WebDataBinder extends DataBinder {
 			for (PropertyValue pv : pvArray) {
 				if (pv.getName().startsWith(fieldMarkerPrefix)) {
 					String field = pv.getName().substring(fieldMarkerPrefix.length());
-					if (isAllowed(field) && getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
+					if (checkNestedPathDepth(field) && isAllowed(field) &&
+							getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
 						Class<?> fieldType = getPropertyAccessor().getPropertyType(field);
 						mpvs.add(field, getEmptyValue(field, fieldType));
 					}
@@ -305,7 +326,8 @@ public class WebDataBinder extends DataBinder {
 			String name = pv.getName();
 			if (name.endsWith("[]")) {
 				String field = name.substring(0, name.length() - 2);
-				if (isAllowed(field) && getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
+				if (checkNestedPathDepth(field) && isAllowed(field) &&
+						getPropertyAccessor().isWritableProperty(field) && !mpvs.contains(field)) {
 					mpvs.add(field, pv.getValue());
 				}
 				mpvs.removePropertyValue(pv);

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.service.invoker;
@@ -33,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
 import org.springframework.core.annotation.AliasFor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.NumberFormat;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -96,6 +86,48 @@ class NamedValueArgumentResolverTests {
 	void arrayTestValue() {
 		this.service.executeArray("test1", Boolean.FALSE, "test3");
 		assertTestValue("testValues", "test1", "false", "test3");
+	}
+
+	@Test
+	void primitiveArrayTestValue() {
+		this.service.executePrimitiveArray(new int[] {1, 2, 3});
+		assertTestValue("testValues", "1", "2", "3");
+	}
+
+	@Test  // gh-37893
+	void listWithNumberFormat() {
+		this.service.executeListWithNumberFormat(List.of(1, 2, 3));
+		assertTestValue("testValues", "001", "002", "003");
+	}
+
+	@Test  // gh-37893
+	void arrayWithNumberFormat() {
+		this.service.executeArrayWithNumberFormat(1, 2, 3);
+		assertTestValue("testValues", "001", "002", "003");
+	}
+
+	@Test  // gh-37893
+	void primitiveArrayWithNumberFormat() {
+		this.service.executePrimitiveArrayWithNumberFormat(1, 2, 3);
+		assertTestValue("testValues", "001", "002", "003");
+	}
+
+	@Test  // gh-37893
+	void arrayWithDateTimeFormat() {
+		this.service.executeArrayWithDateTimeFormat(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 17));
+		assertTestValue("testValues", "16.12.2026", "17.12.2026");
+	}
+
+	@Test  // gh-37897
+	void genericTestValue() {
+		initClient(IntegerService.class).executeGeneric(7);
+		assertTestValue("testValue", "007");
+	}
+
+	@Test  // gh-37897
+	void genericListTestValue() {
+		initClient(IntegerService.class).executeGenericList(List.of(7, 8));
+		assertTestValue("testValues", "007", "008");
 	}
 
 	@Test
@@ -170,6 +202,13 @@ class NamedValueArgumentResolverTests {
 		assertTestValue("value");
 	}
 
+	private <S> S initClient(Class<S> serviceType) {
+		return HttpServiceProxyFactory.builderFor(this.client)
+				.customArgumentResolver(this.argumentResolver)
+				.build()
+				.createClient(serviceType);
+	}
+
 	private void assertTestValue(String key, String... values) {
 		List<String> actualValues = this.argumentResolver.getTestValues().get(key);
 		if (ObjectUtils.isEmpty(values)) {
@@ -200,6 +239,21 @@ class NamedValueArgumentResolverTests {
 		void executeArray(@TestValue Object... testValues);
 
 		@GetExchange
+		void executePrimitiveArray(@TestValue int[] testValues);
+
+		@GetExchange
+		void executeListWithNumberFormat(@TestValue @NumberFormat(pattern = "000") List<Integer> testValues);
+
+		@GetExchange
+		void executeArrayWithNumberFormat(@TestValue @NumberFormat(pattern = "000") Integer... testValues);
+
+		@GetExchange
+		void executePrimitiveArrayWithNumberFormat(@TestValue @NumberFormat(pattern = "000") int... testValues);
+
+		@GetExchange
+		void executeArrayWithDateTimeFormat(@TestValue @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate... testValues);
+
+		@GetExchange
 		void executeNamed(@TestValue(name = "valueRenamed") String value);
 
 		@GetExchange
@@ -223,6 +277,20 @@ class NamedValueArgumentResolverTests {
 		@GetExchange
 		void executeNullable(@Nullable @TestValue String value);
 
+	}
+
+
+	private interface GenericService<V> {
+
+		@GetExchange
+		void executeGeneric(@TestValue @NumberFormat(pattern = "000") V testValue);
+
+		@GetExchange
+		void executeGenericList(@TestValue @NumberFormat(pattern = "000") List<V> testValues);
+	}
+
+
+	private interface IntegerService extends GenericService<Integer> {
 	}
 
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.hibernate;
@@ -21,6 +10,7 @@ import java.util.function.Consumer;
 
 import javax.sql.DataSource;
 
+import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.ConnectionReleaseMode;
 import org.hibernate.FlushMode;
 import org.hibernate.HibernateException;
@@ -64,9 +54,16 @@ import org.springframework.util.Assert;
  * {@code SessionFactory.getCurrentSession()} is required for Hibernate
  * access code that needs to support this transaction handling mechanism,
  * with the SessionFactory being configured with {@link SpringSessionContext}.
+ * Typically used in combination with a {@link LocalSessionFactoryBean} setup.
  *
- * <p>Supports custom isolation levels, and timeouts that get applied as
- * Hibernate transaction timeouts.
+ * <p>This Hibernate-specific transaction manager can be an immediate alternative to
+ * {@link org.springframework.orm.jpa.JpaTransactionManager} for common JPA purposes,
+ * providing support for various Hibernate-specific transaction management features.
+ * It can work against {@link org.springframework.orm.jpa.LocalEntityManagerFactoryBean}/
+ * {@link org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean} for
+ * common JPA {@code EntityManager} access. Against a native Hibernate setup with
+ * {@link LocalSessionFactoryBean}, it also supports JPA-style {@code EntityManager}
+ * usage side-by-side with {@code SessionFactory.getCurrentSession()} usage.
  *
  * <p>This transaction manager is appropriate for applications that use a single
  * Hibernate SessionFactory for transactional data access, but it also supports
@@ -121,6 +118,8 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 
 	private boolean prepareConnection = true;
 
+	private boolean enforceReadOnly = false;
+
 	private boolean hibernateManagedSession = false;
 
 	private @Nullable Consumer<Session> sessionInitializer;
@@ -151,6 +150,16 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 		afterPropertiesSet();
 	}
 
+
+	/**
+	 * Set the EntityManagerFactory that this instance should manage transactions for.
+	 * It needs to be unwrappable to a Hibernate SessionFactory.
+	 * @since 7.1.1
+	 * @see #setSessionFactory
+	 */
+	public void setEntityManagerFactory(EntityManagerFactory emf) {
+		this.sessionFactory = emf.unwrap(SessionFactory.class);
+	}
 
 	/**
 	 * Set the SessionFactory that this instance should manage transactions for.
@@ -251,6 +260,22 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 	 */
 	public void setPrepareConnection(boolean prepareConnection) {
 		this.prepareConnection = prepareConnection;
+	}
+
+	/**
+	 * Set whether to enforce read-only transactions on the Hibernate Session
+	 * through Hibernate 7.2's explicit read-only mode.
+	 * <p>Default is "false", using Spring's traditional soft read-only mode.
+	 * Switch this flag to "true" for Hibernate's stricter read-only mode which
+	 * rejects any kind of mutating operations on the Session. This works for
+	 * all newly opened Sessions, whereas pre-bound Sessions will still remain in
+	 * Hibernate's read-write mode with Spring's soft read-only handling applied.
+	 * <p>Note: This flag requires Hibernate 7.2 or higher.
+	 * @since 7.1.1
+	 * @see #setPrepareConnection
+	 */
+	public void setEnforceReadOnly(boolean enforceReadOnly) {
+		this.enforceReadOnly = enforceReadOnly;
 	}
 
 	/**
@@ -455,9 +480,17 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 		try {
 			if (!txObject.hasSessionHolder() || txObject.getSessionHolder().isSynchronizedWithTransaction()) {
 				Interceptor entityInterceptor = getEntityInterceptor();
-				Session newSession = (entityInterceptor != null ?
-						obtainSessionFactory().withOptions().interceptor(entityInterceptor).openSession() :
-						obtainSessionFactory().openSession());
+				Session newSession;
+				if (definition.isReadOnly() && this.enforceReadOnly) {
+					newSession = (entityInterceptor != null ?
+							obtainSessionFactory().withOptions().readOnly(true).interceptor(entityInterceptor).openSession() :
+							obtainSessionFactory().withOptions().readOnly(true).openSession());
+				}
+				else {
+					newSession = (entityInterceptor != null ?
+							obtainSessionFactory().withOptions().interceptor(entityInterceptor).openSession() :
+							obtainSessionFactory().openSession());
+				}
 				if (this.sessionInitializer != null) {
 					this.sessionInitializer.accept(newSession);
 				}
@@ -470,7 +503,8 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 			session = txObject.getSessionHolder().getSession().unwrap(SessionImplementor.class);
 
 			boolean isolationLevelNeeded = (definition.getIsolationLevel() != TransactionDefinition.ISOLATION_DEFAULT);
-			if (isolationLevelNeeded || definition.isReadOnly()) {
+			boolean readOnlyManaged = (definition.isReadOnly() && !(this.enforceReadOnly && txObject.isNewSession()));
+			if (isolationLevelNeeded || readOnlyManaged) {
 				if (this.prepareConnection && ConnectionReleaseMode.ON_CLOSE.equals(
 						session.getJdbcCoordinator().getLogicalConnection().getConnectionHandlingMode().getReleaseMode())) {
 					// We're allowed to change the transaction settings of the JDBC Connection.
@@ -478,7 +512,8 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 						logger.debug("Preparing JDBC Connection of Hibernate Session [" + session + "]");
 					}
 					Connection con = session.getJdbcCoordinator().getLogicalConnection().getPhysicalConnection();
-					Integer previousIsolationLevel = DataSourceUtils.prepareConnectionForTransaction(con, definition);
+					Integer previousIsolationLevel = DataSourceUtils.prepareConnectionForTransaction(
+							con, definition.getIsolationLevel(), readOnlyManaged);
 					txObject.setPreviousIsolationLevel(previousIsolationLevel);
 					txObject.setReadOnly(definition.isReadOnly());
 					txObject.connectionPrepared();
@@ -694,8 +729,8 @@ public class HibernateTransactionManager extends AbstractPlatformTransactionMana
 			// Else, we need to rely on the connection pool to perform proper cleanup.
 			try {
 				Connection con = session.getJdbcCoordinator().getLogicalConnection().getPhysicalConnection();
-				DataSourceUtils.resetConnectionAfterTransaction(
-						con, txObject.getPreviousIsolationLevel(), txObject.isReadOnly());
+				DataSourceUtils.resetConnectionAfterTransaction(con, txObject.getPreviousIsolationLevel(),
+						txObject.isReadOnly() && !(this.enforceReadOnly && txObject.isNewSession()));
 			}
 			catch (HibernateException ex) {
 				logger.debug("Could not access JDBC Connection of Hibernate Session", ex);

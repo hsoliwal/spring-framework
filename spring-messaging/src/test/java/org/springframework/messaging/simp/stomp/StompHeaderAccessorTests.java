@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.simp.stomp;
@@ -242,6 +231,23 @@ class StompHeaderAccessorTests {
 		final String payload = string + " > 80";
 		actual = accessor.getShortLogMessage(payload.getBytes(StandardCharsets.UTF_8));
 		assertThat(actual).isEqualTo(("SEND /foo session=123 application/json payload=" + string + "...(truncated)"));
+	}
+
+	@Test
+	void getLogMessageWithNewlinesAndControlCharacters() {
+		StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+		accessor.setDestination("/foo\nbar");
+		accessor.setContentType(MimeTypeUtils.TEXT_PLAIN);
+		accessor.setSessionId("123");
+		accessor.setNativeHeader("foo", "bar\r\nbaz");
+		byte[] payload = "a\nb\r\u0007c".getBytes(StandardCharsets.UTF_8);
+
+		assertThat(accessor.getShortLogMessage(payload))
+				.isEqualTo("SEND /foo<EOL>bar session=123 text/plain payload=a<EOL>b<EOL>?c");
+
+		assertThat(accessor.getDetailedLogMessage(payload))
+				.doesNotContain("\n", "\r", "\u0007")
+				.contains("/foo<EOL>bar", "bar<EOL><EOL>baz", "payload=a<EOL>b<EOL>?c");
 	}
 
 }

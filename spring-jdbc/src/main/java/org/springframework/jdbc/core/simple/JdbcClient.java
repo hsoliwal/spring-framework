@@ -1,21 +1,11 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.jdbc.core.simple;
 
+import java.sql.SQLType;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -196,6 +186,18 @@ public interface JdbcClient {
 		StatementSpec param(int jdbcIndex, @Nullable Object value, int sqlType);
 
 		/**
+		 * Bind a positional JDBC statement parameter for "?" placeholder resolution
+		 * by explicit JDBC statement parameter index.
+		 * @param jdbcIndex the JDBC-style index (starting with 1)
+		 * @param value the parameter value to bind
+		 * @param sqlType the associated SQL type
+		 * @return this statement specification (for chaining)
+		 * @since 7.1.1
+		 * @see java.sql.PreparedStatement#setObject(int, Object, SQLType)
+		 */
+		StatementSpec param(int jdbcIndex, @Nullable Object value, SQLType sqlType);
+
+		/**
 		 * Bind a named statement parameter for ":x" placeholder resolution,
 		 * with each "x" name matching a ":x" placeholder in the SQL statement.
 		 * @param name the parameter name
@@ -215,6 +217,18 @@ public interface JdbcClient {
 		 * @see org.springframework.jdbc.core.namedparam.MapSqlParameterSource#addValue(String, Object, int)
 		 */
 		StatementSpec param(String name, @Nullable Object value, int sqlType);
+
+		/**
+		 * Bind a named statement parameter for ":x" placeholder resolution,
+		 * with each "x" name matching a ":x" placeholder in the SQL statement.
+		 * @param name the parameter name
+		 * @param value the parameter value to bind
+		 * @param sqlType the associated SQL type
+		 * @return this statement specification (for chaining)
+		 * @since 7.1.1
+		 * @see org.springframework.jdbc.core.namedparam.MapSqlParameterSource#addValue(String, Object, SQLType)
+		 */
+		StatementSpec param(String name, @Nullable Object value, SQLType sqlType);
 
 		/**
 		 * Bind a var-args list of positional parameters for "?" placeholder resolution.
@@ -558,6 +572,18 @@ public interface JdbcClient {
 		BatchEntry param(int jdbcIndex, @Nullable Object value, int sqlType);
 
 		/**
+		 * Bind a positional JDBC statement parameter for "?" placeholder resolution
+		 * by explicit JDBC statement parameter index.
+		 * @param jdbcIndex the JDBC-style index (starting with 1)
+		 * @param value the parameter value to bind
+		 * @param sqlType the associated SQL type as a {@link SQLType} instance
+		 * @return this batch entry (for chaining)
+		 * @since 7.1.1
+		 * @see StatementSpec#param(int, Object, SQLType)
+		 */
+		BatchEntry param(int jdbcIndex, @Nullable Object value, SQLType sqlType);
+
+		/**
 		 * Bind a named statement parameter for ":x" placeholder resolution,
 		 * with each "x" name matching a ":x" placeholder in the SQL statement.
 		 * @param name the parameter name
@@ -577,6 +603,18 @@ public interface JdbcClient {
 		 * @see StatementSpec#param(String, Object, int)
 		 */
 		BatchEntry param(String name, @Nullable Object value, int sqlType);
+
+		/**
+		 * Bind a named statement parameter for ":x" placeholder resolution,
+		 * with each "x" name matching a ":x" placeholder in the SQL statement.
+		 * @param name the parameter name
+		 * @param value the parameter value to bind
+		 * @param sqlType the associated SQL type as a {@link SQLType} instance
+		 * @return this batch entry (for chaining)
+		 * @since 7.1.1
+		 * @see StatementSpec#param(String, Object, SQLType)
+		 */
+		BatchEntry param(String name, @Nullable Object value, SQLType sqlType);
 
 		/**
 		 * Bind named statement parameters for ":x" placeholder resolution.

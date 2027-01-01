@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -59,7 +48,8 @@ import org.springframework.util.MimeType;
  * @since 7.0
  * @param <T> the type of {@link ObjectMapper}
  */
-public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends JacksonCodecSupport<T> implements HttpMessageDecoder<Object> {
+public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends JacksonCodecSupport<T>
+		implements HttpMessageDecoder<Object> {
 
 	private int maxInMemorySize = 256 * 1024;
 
@@ -79,6 +69,7 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	protected AbstractJacksonDecoder(T mapper, MimeType... mimeTypes) {
 		super(mapper, mimeTypes);
 	}
+
 
 	/**
 	 * Set the max number of bytes that can be buffered by this decoder. This
@@ -135,7 +126,7 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 
 			return tokens.handle((tokenBuffer, sink) -> {
 				try {
-					Object value = reader.readValue(tokenBuffer.asParser(getMapper()._deserializationContext()));
+					Object value = reader.readValue(tokenBuffer);
 					logValue(value, hints);
 					if (value != null) {
 						sink.next(value);
@@ -203,7 +194,6 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	}
 
 	private ObjectReader createObjectReader(T mapper, ResolvableType elementType, @Nullable Map<String, Object> hints) {
-
 		Assert.notNull(elementType, "'elementType' must not be null");
 		Class<?> contextClass = getContextClass(elementType);
 		if (contextClass == null && hints != null) {
@@ -265,13 +255,6 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	// HttpMessageDecoder
 
 	@Override
-	public Map<String, Object> getDecodeHints(ResolvableType actualType, ResolvableType elementType,
-			ServerHttpRequest request, ServerHttpResponse response) {
-
-		return getHints(actualType);
-	}
-
-	@Override
 	public List<MimeType> getDecodableMimeTypes() {
 		return getMimeTypes();
 	}
@@ -280,6 +263,14 @@ public abstract class AbstractJacksonDecoder<T extends ObjectMapper> extends Jac
 	public List<MimeType> getDecodableMimeTypes(ResolvableType targetType) {
 		return getMimeTypes(targetType);
 	}
+
+	@Override
+	public Map<String, Object> getDecodeHints(ResolvableType actualType, ResolvableType elementType,
+			ServerHttpRequest request, ServerHttpResponse response) {
+
+		return getHints(actualType);
+	}
+
 
 	// JacksonCodecSupport
 

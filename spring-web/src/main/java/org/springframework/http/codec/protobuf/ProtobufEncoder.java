@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.protobuf;
@@ -59,31 +48,20 @@ import org.springframework.util.MimeType;
  */
 public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessageEncoder<Message> {
 
-	private List<MediaType> mediaTypes = iniMediaTypes(Arrays.asList(MIME_TYPES));
+	private List<MediaType> mediaTypes = initMediaTypes(Arrays.asList(MIME_TYPES));
 
 
 	@Override
 	protected void setMimeTypes(List<MimeType> mimeTypes) {
 		super.setMimeTypes(mimeTypes);
-		this.mediaTypes = iniMediaTypes(mimeTypes);
+		this.mediaTypes = initMediaTypes(mimeTypes);
 	}
 
-	private static List<MediaType> iniMediaTypes(List<MimeType> mimeTypes) {
+	private static List<MediaType> initMediaTypes(List<MimeType> mimeTypes) {
 		return mimeTypes.stream()
 				.map(mimeType -> new MediaType(mimeType.getType(), mimeType.getSubtype(),
 						Collections.singletonMap(DELIMITED_KEY, DELIMITED_VALUE)))
 				.toList();
-	}
-
-
-	@Override
-	public List<MediaType> getStreamingMediaTypes() {
-		return this.mediaTypes;
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return getMimeTypes();
 	}
 
 
@@ -123,15 +101,23 @@ public class ProtobufEncoder extends ProtobufCodecSupport implements HttpMessage
 	 * Use write methods on {@link Message} to write to the given {@code OutputStream}.
 	 * @since 7.0
 	 */
-	protected void writeMessage(
-			Message message, boolean delimited, OutputStream outputStream) throws IOException {
-
+	protected void writeMessage(Message message, boolean delimited, OutputStream outputStream) throws IOException {
 		if (delimited) {
 			message.writeDelimitedTo(outputStream);
 		}
 		else {
 			message.writeTo(outputStream);
 		}
+	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes() {
+		return getMimeTypes();
+	}
+
+	@Override
+	public List<MediaType> getStreamingMediaTypes() {
+		return this.mediaTypes;
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans.factory.support;
@@ -146,6 +135,8 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	 * @see #preInstantiateSingletons()
 	 */
 	public static final String STRICT_LOCKING_PROPERTY_NAME = "spring.locking.strict";
+
+	private static final NamedBeanHolder<NullBean> NON_UNIQUE_MARKER = new NamedBeanHolder<>("", new NullBean());
 
 	private static @Nullable Class<?> jakartaInjectProviderClass;
 
@@ -556,6 +547,9 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	private <T> @Nullable T resolveBean(ResolvableType requiredType, @Nullable Object @Nullable [] args, boolean nonUniqueAsNull) {
 		NamedBeanHolder<T> namedBean = resolveNamedBean(requiredType, args, nonUniqueAsNull);
 		if (namedBean != null) {
+			if (namedBean == NON_UNIQUE_MARKER) {
+				return null;
+			}
 			return namedBean.getBeanInstance();
 		}
 		BeanFactory parent = getParentBeanFactory();
@@ -594,8 +588,7 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 		if (!isConfigurationFrozen() || !allowEagerInit) {
 			return doGetBeanNamesForType(type, includeNonSingletons, allowEagerInit);
 		}
-		Map<Object, String[]> cache = (includeNonSingletons ? this.allBeanNamesByType : this.singletonBeanNamesByType);
-		return cache.computeIfAbsent(type, key -> doGetBeanNamesForType(type, includeNonSingletons, true));
+		return getCachedBeanNamesForType(type, type, includeNonSingletons);
 	}
 
 	@Override
@@ -608,9 +601,20 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 		if (!isConfigurationFrozen() || type == null || !allowEagerInit) {
 			return doGetBeanNamesForType(ResolvableType.forRawClass(type), includeNonSingletons, allowEagerInit);
 		}
+		return getCachedBeanNamesForType(type, ResolvableType.forRawClass(type), includeNonSingletons);
+	}
+
+	private String[] getCachedBeanNamesForType(Object cacheKey, ResolvableType type, boolean includeNonSingletons) {
 		Map<Object, String[]> cache = (includeNonSingletons ? this.allBeanNamesByType : this.singletonBeanNamesByType);
-		return cache.computeIfAbsent(type, key ->
-				doGetBeanNamesForType(ResolvableType.forRawClass(type), includeNonSingletons, true));
+		// Deliberately not using computeIfAbsent: type matching may trigger bean creation
+		// (for example, FactoryBean instantiation for type checks), which must not happen
+		// while holding a lock on the cache since that may deadlock with the singleton lock.
+		String[] resolvedBeanNames = cache.get(cacheKey);
+		if (resolvedBeanNames == null) {
+			resolvedBeanNames = doGetBeanNamesForType(type, includeNonSingletons, true);
+			cache.put(cacheKey, resolvedBeanNames);
+		}
+		return resolvedBeanNames;
 	}
 
 	private String[] doGetBeanNamesForType(ResolvableType type, boolean includeNonSingletons, boolean allowEagerInit) {
@@ -1565,8 +1569,8 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 	}
 
 	@SuppressWarnings("unchecked")
-	private <T> @Nullable NamedBeanHolder<T> resolveNamedBean(
-			ResolvableType requiredType, @Nullable Object @Nullable [] args, boolean nonUniqueAsNull) throws BeansException {
+	private <T> @Nullable NamedBeanHolder<T> resolveNamedBean(ResolvableType requiredType,
+			@Nullable Object @Nullable [] args, boolean nonUniqueAsMarker) throws BeansException {
 
 		Assert.notNull(requiredType, "Required type must not be null");
 		String[] candidateNames = getBeanNamesForType(requiredType);
@@ -1614,7 +1618,10 @@ public class DefaultListableBeanFactory extends AbstractAutowireCapableBeanFacto
 				}
 				return new NamedBeanHolder<>(candidateName, (T) beanInstance);
 			}
-			if (!nonUniqueAsNull) {
+			if (nonUniqueAsMarker) {
+				return (NamedBeanHolder<T>) NON_UNIQUE_MARKER;
+			}
+			else {
 				throw new NoUniqueBeanDefinitionException(requiredType, candidates.keySet());
 			}
 		}

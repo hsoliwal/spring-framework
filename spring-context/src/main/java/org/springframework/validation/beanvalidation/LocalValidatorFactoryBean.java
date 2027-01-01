@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation.beanvalidation;
@@ -83,6 +72,10 @@ import org.springframework.util.ReflectionUtils;
  */
 public class LocalValidatorFactoryBean extends SpringValidatorAdapter
 		implements ValidatorFactory, ApplicationContextAware, InitializingBean, DisposableBean {
+
+	private static final boolean HIBERNATE_VALIDATOR_92_PRESENT = ClassUtils.isPresent(
+			"org.hibernate.validator.spi.bean.BeanProvider", LocalValidatorFactoryBean.class.getClassLoader());
+
 
 	@SuppressWarnings("rawtypes")
 	private @Nullable Class providerClass;
@@ -262,14 +255,18 @@ public class LocalValidatorFactoryBean extends SpringValidatorAdapter
 		}
 
 		// Try Hibernate Validator's externalClassLoader(ClassLoader) method
+		// as well as beanProvider(BeanProvider) on Hibernate Validator 9.2+
 		if (this.applicationContext != null) {
-			try {
-				Method eclMethod = configuration.getClass().getMethod("externalClassLoader", ClassLoader.class);
-				eclMethod = ClassUtils.getPubliclyAccessibleMethodIfPossible(eclMethod, configuration.getClass());
-				ReflectionUtils.invokeMethod(eclMethod, configuration, this.applicationContext.getClassLoader());
-			}
-			catch (NoSuchMethodException ignored) {
-				// no Hibernate Validator or similar provider
+			if (!HIBERNATE_VALIDATOR_92_PRESENT ||
+					!HibernateValidator92Delegate.adaptClassLoaderAndBeanProvider(configuration, this.applicationContext)) {
+				try {
+					Method eclMethod = configuration.getClass().getMethod("externalClassLoader", ClassLoader.class);
+					eclMethod = ClassUtils.getPubliclyAccessibleMethodIfPossible(eclMethod, configuration.getClass());
+					ReflectionUtils.invokeMethod(eclMethod, configuration, this.applicationContext.getClassLoader());
+				}
+				catch (NoSuchMethodException ignored) {
+					// no Hibernate Validator or similar provider
+				}
 			}
 		}
 

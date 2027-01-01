@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -651,10 +640,13 @@ public abstract class StringUtils {
 	 * <li>{@code "my/path/myfile.txt"} &rarr; {@code "txt"}
 	 * <li>{@code "myfile.txt"} &rarr; {@code "txt"}
 	 * <li>{@code "my/path/myfile."} &rarr; {@code ""}
+	 * <li>{@code "my/path/.hidden"} &rarr; {@code "hidden"}
 	 * <li>{@code "myfile"} &rarr; {@code null}
 	 * <li>{@code ""} &rarr; {@code null}
 	 * <li>{@code null} &rarr; {@code null}
 	 * </ul>
+	 * <p>The extension is everything after the last dot in the filename,
+	 * including when the filename starts with that dot.
 	 * @param path the file path (may be {@code null})
 	 * @return the extracted filename extension (potentially an empty string), or
 	 * {@code null} if the provided path is {@code null} or does not contain a dot
@@ -682,6 +674,8 @@ public abstract class StringUtils {
 	/**
 	 * Strip the filename extension from the given Java resource path,
 	 * for example, "mypath/myfile.txt" &rarr; "mypath/myfile".
+	 * <p>The extension is everything after the last dot in the filename,
+	 * including when the filename starts with that dot.
 	 * @param path the file path
 	 * @return the path with stripped filename extension
 	 */
@@ -749,7 +743,7 @@ public abstract class StringUtils {
 		String pathToUse = normalizedPath;
 
 		// Shortcut if there is no work to do
-		if (pathToUse.indexOf(DOT_CHAR) == -1) {
+		if (!containsDotSegment(pathToUse)) {
 			return pathToUse;
 		}
 
@@ -815,6 +809,25 @@ public abstract class StringUtils {
 		String joined = collectionToDelimitedString(pathElements, FOLDER_SEPARATOR);
 		// Avoid String concatenation with empty prefix
 		return (prefix.isEmpty() ? joined : prefix + joined);
+	}
+
+	private static boolean containsDotSegment(String path) {
+		int length = path.length();
+		int index = path.indexOf(DOT_CHAR);
+		while (index != -1) {
+			if (index == 0 || path.charAt(index - 1) == FOLDER_SEPARATOR_CHAR || path.charAt(index - 1) == ':') {
+				int next = index + 1;
+				if (next == length || path.charAt(next) == FOLDER_SEPARATOR_CHAR) {
+					return true;
+				}
+				if (path.charAt(next) == DOT_CHAR &&
+						(next + 1 == length || path.charAt(next + 1) == FOLDER_SEPARATOR_CHAR)) {
+					return true;
+				}
+			}
+			index = path.indexOf(DOT_CHAR, index + 1);
+		}
+		return false;
 	}
 
 	/**

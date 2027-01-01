@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.messaging.support;
@@ -418,6 +407,21 @@ class MessageHeaderAccessorTests {
 			}
 		});
 		assertThat(actual).isEqualTo("headers={contentType=text/plain} payload=" + sb + " > 80");
+	}
+
+	@Test
+	void getLogMessageWithNewlinesAndControlCharacters() {
+		MessageHeaderAccessor accessor = new MessageHeaderAccessor();
+		accessor.setContentType(MimeTypeUtils.TEXT_PLAIN);
+
+		String payload = "a\nb\r\u0007c";
+		byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+		String expected = "headers={contentType=text/plain} payload=a<EOL>b<EOL>?c";
+
+		assertThat(accessor.getShortLogMessage(payload)).isEqualTo(expected);
+		assertThat(accessor.getShortLogMessage(bytes)).isEqualTo(expected);
+		assertThat(accessor.getDetailedLogMessage(payload)).isEqualTo(expected);
+		assertThat(accessor.getDetailedLogMessage(bytes)).isEqualTo(expected);
 	}
 
 	@Test

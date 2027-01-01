@@ -1,23 +1,13 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
 
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
  * @author Juergen Hoeller
  * @author Phillip Webb
  * @author Yanming Zhou
+ * @author Chengang Guan
  */
 class LinkedCaseInsensitiveMapTests {
 
@@ -203,6 +194,55 @@ class LinkedCaseInsensitiveMapTests {
 		assertThat(map.get("key")).isEqualTo("newvalue");
 	}
 
+	@Test  // gh-37737
+	void removeFromKeySetWithNullValue() {
+		map.put("key", null);
+		assertThat(map.keySet().remove("KEY")).isTrue();
+		assertThat(map).isEmpty();
+		assertThat(map.keySet().remove("key")).isFalse();
+		map.computeIfAbsent("key", k -> "newvalue");
+		assertThat(map.get("key")).isEqualTo("newvalue");
+	}
+
+	@Test  // gh-37737
+	void removeAllFromKeySetWithNullValues() {
+		map.put("key1", null);
+		map.put("key2", null);
+		assertThat(map.keySet().removeAll(Set.of("KEY1"))).isTrue();
+		assertThat(map.keySet()).containsExactly("key2");
+		assertThat(map.keySet().removeAll(Set.of("KEY1"))).isFalse();
+		assertThat(map.keySet()).containsExactly("key2");
+	}
+
+	@Test
+	void removeAllFromKeySetWithCollectionSizeGreaterThanOrEqualMapSize() {
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		assertThat(map.keySet().removeAll(Set.of("KEY1", "KEY2"))).isTrue();
+		assertThat(map.keySet()).isEmpty();
+
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		assertThat(map.keySet().removeAll(Set.of("KEY1", "KEY3", "KEY4"))).isTrue();
+		assertThat(map.keySet()).containsExactly("key2");
+	}
+
+	@Test
+	void removeAllFromKeySetWithOwnKeySet() {
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		assertThat(map.keySet().removeAll(map.keySet())).isTrue();
+		assertThat(map).isEmpty();
+	}
+
+	@Test
+	void removeAllFromKeySetWithNullValueAndCollectionSizeGreaterThanOrEqualMapSize() {
+		map.put("key1", null);
+		map.put("key2", "v2");
+		assertThat(map.keySet().removeAll(Set.of("KEY1", "KEY3"))).isTrue();
+		assertThat(map.keySet()).containsExactly("key2");
+	}
+
 	@Test
 	void removeFromKeySetViaIterator() {
 		map.put("key", "value");
@@ -264,6 +304,29 @@ class LinkedCaseInsensitiveMapTests {
 		assertThat(map).isEmpty();
 		map.computeIfAbsent("key", k -> "newvalue");
 		assertThat(map.get("key")).isEqualTo("newvalue");
+	}
+
+	@Test
+	void removeAllFromEntrySetWithCollectionSizeGreaterThanOrEqualMapSize() {
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		Set<Map.Entry<String, String>> toRemove = Set.of(Map.entry("KEY1", "v1"), Map.entry("KEY2", "v2"));
+		assertThat(map.entrySet().removeAll(toRemove)).isTrue();
+		assertThat(map).isEmpty();
+
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		toRemove = Set.of(Map.entry("KEY1", "v1"), Map.entry("KEY3", "v3"), Map.entry("KEY4", "v"));
+		assertThat(map.entrySet().removeAll(toRemove)).isTrue();
+		assertThat(map).containsExactly(Map.entry("key2", "v2"));
+	}
+
+	@Test
+	void removeAllFromEntrySetWithOwnEntrySet() {
+		map.put("key1", "v1");
+		map.put("key2", "v2");
+		assertThat(map.entrySet().removeAll(map.entrySet())).isTrue();
+		assertThat(map).isEmpty();
 	}
 
 	@Test

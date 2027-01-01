@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.method.support
@@ -123,6 +112,12 @@ class InvocableHandlerMethodKotlinTests {
 	}
 
 	@Test
+	fun nullableValueClassReturnValue() {
+		val value = getInvocable(ValueClassHandler::nullableValueClassReturnValue.javaMethod!!).invokeForRequest(request, null)
+		Assertions.assertThat(value).isNull()
+	}
+
+	@Test
 	fun nestedValueClassReturnValue() {
 		val value = getInvocable(ValueClassHandler::nestedValueClassReturnValue.javaMethod!!).invokeForRequest(request, null)
 		Assertions.assertThat(value).isEqualTo("foo")
@@ -131,6 +126,12 @@ class InvocableHandlerMethodKotlinTests {
 	@Test
 	fun resultOfUnitReturnValue() {
 		val value = getInvocable(ValueClassHandler::resultOfUnitReturnValue.javaMethod!!).invokeForRequest(request, null)
+		Assertions.assertThat(value).isNull()
+	}
+
+	@Test
+	fun resultOfNullReturnValue() {
+		val value = getInvocable(ValueClassHandler::resultOfNullReturnValue.javaMethod!!).invokeForRequest(request, null)
 		Assertions.assertThat(value).isNull()
 	}
 
@@ -192,10 +193,24 @@ class InvocableHandlerMethodKotlinTests {
 	}
 
 	@Test
+	fun suspendingNullableValueClassReturnValue() {
+		composite.addResolver(ContinuationHandlerMethodArgumentResolver())
+		val value = getInvocable(SuspendingValueClassHandler::nullableValueClassReturnValue.javaMethod!!).invokeForRequest(request, null)
+		StepVerifier.create(value as Mono<String>).verifyComplete()
+	}
+
+	@Test
 	fun suspendingResultOfUnitReturnValue() {
 		composite.addResolver(ContinuationHandlerMethodArgumentResolver())
 		val value = getInvocable(SuspendingValueClassHandler::resultOfUnitReturnValue.javaMethod!!).invokeForRequest(request, null)
 		StepVerifier.create(value as Mono<Unit>).verifyComplete()
+	}
+
+	@Test
+	fun suspendingResultOfNullReturnValue() {
+		composite.addResolver(ContinuationHandlerMethodArgumentResolver())
+		val value = getInvocable(SuspendingValueClassHandler::resultOfNullReturnValue.javaMethod!!).invokeForRequest(request, null)
+		StepVerifier.create(value as Mono<String>).verifyComplete()
 	}
 
 	@Test
@@ -308,9 +323,13 @@ class InvocableHandlerMethodKotlinTests {
 
 		fun valueClassReturnValue() = StringValueClass("foo")
 
+		fun nullableValueClassReturnValue() = NullableStringValueClass(null)
+
 		fun nestedValueClassReturnValue() = NestedStringValueClass(StringValueClass("foo"))
 
 		fun resultOfUnitReturnValue() = Result.success(Unit)
+
+		fun resultOfNullReturnValue() = Result.success<String?>(null)
 
 		fun longValueClass(limit: LongValueClass) = limit.value
 
@@ -332,9 +351,19 @@ class InvocableHandlerMethodKotlinTests {
 			return StringValueClass("foo")
 		}
 
+		suspend fun nullableValueClassReturnValue(): NullableStringValueClass {
+			delay(1)
+			return NullableStringValueClass(null)
+		}
+
 		suspend fun resultOfUnitReturnValue(): Result<Unit> {
 			delay(1)
 			return Result.success(Unit)
+		}
+
+		suspend fun resultOfNullReturnValue(): Result<String?> {
+			delay(1)
+			return Result.success(null)
 		}
 
 		suspend fun longValueClass(limit: LongValueClass): Long {
@@ -396,6 +425,9 @@ class InvocableHandlerMethodKotlinTests {
 
 	@JvmInline
 	value class StringValueClass(val value: String)
+
+	@JvmInline
+	value class NullableStringValueClass(val value: String?)
 
 	@JvmInline
 	value class NestedStringValueClass(val value: StringValueClass)

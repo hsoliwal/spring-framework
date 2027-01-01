@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.socket.sockjs.transport;
@@ -228,7 +217,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 			failure = ex;
 		}
 		catch (Exception ex) {
-			failure = new HandshakeFailureException("Uncaught failure for request " + request.getURI(), ex);
+			failure = new HandshakeFailureException(
+					"Uncaught failure for request " + request.getURI().getRawPath(), ex);
 		}
 		finally {
 			if (failure != null) {
@@ -245,7 +235,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 		TransportType transportType = TransportType.fromValue(transport);
 		if (transportType == null) {
 			if (logger.isWarnEnabled()) {
-				logger.warn(LogFormatUtils.formatValue("Unknown transport type for " + request.getURI(), -1, true));
+				logger.warn(LogFormatUtils.formatValue(
+						"Unknown transport type for " + request.getURI().getRawPath(), -1, true));
 			}
 			response.setStatusCode(HttpStatus.NOT_FOUND);
 			return;
@@ -254,7 +245,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 		TransportHandler transportHandler = this.handlers.get(transportType);
 		if (transportHandler == null) {
 			if (logger.isWarnEnabled()) {
-				logger.warn(LogFormatUtils.formatValue("No TransportHandler for " + request.getURI(), -1, true));
+				logger.warn(LogFormatUtils.formatValue(
+						"No TransportHandler for " + request.getURI().getRawPath(), -1, true));
 			}
 			response.setStatusCode(HttpStatus.NOT_FOUND);
 			return;
@@ -356,7 +348,8 @@ public class TransportHandlingSockJsService extends AbstractSockJsService implem
 			failure = ex;
 		}
 		catch (Exception ex) {
-			failure = new SockJsException("Uncaught failure for request " + request.getURI(), sessionId, ex);
+			failure = new SockJsException(
+					"Uncaught failure for request " + request.getURI().getRawPath(), sessionId, ex);
 		}
 		finally {
 			if (failure != null) {

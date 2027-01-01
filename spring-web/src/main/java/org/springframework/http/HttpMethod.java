@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http;
@@ -99,6 +88,8 @@ public final class HttpMethod implements Comparable<HttpMethod>, Serializable {
 
 
 	private HttpMethod(String name) {
+		Assert.isTrue(isToken(name), () -> "Invalid HTTP method: '" + name +
+				"' is not a valid token, see RFC 9110, section 5.6.2");
 		this.name = name;
 	}
 
@@ -132,6 +123,8 @@ public final class HttpMethod implements Comparable<HttpMethod>, Serializable {
 	 * {@linkplain #equals(Object) equal} and do not {@linkplain #matches(String) match}.
 	 * @param method the method value as a String
 	 * @return the corresponding {@code HttpMethod}
+	 * @throws IllegalArgumentException if the given value is not a valid
+	 * method token as defined in <a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-5.6.2">RFC 9110</a>
 	 */
 	public static HttpMethod valueOf(String method) {
 		Assert.notNull(method, "Method must not be null");
@@ -147,6 +140,24 @@ public final class HttpMethod implements Comparable<HttpMethod>, Serializable {
 			case "QUERY" -> QUERY;
 			default -> new HttpMethod(method);
 		};
+	}
+
+	/**
+	 * Determine whether the given value is a valid token, per RFC 9110.
+	 */
+	private static boolean isToken(String value) {
+		if (value.isEmpty()) {
+			return false;
+		}
+		for (int i = 0; i < value.length(); i++) {
+			char ch = value.charAt(i);
+			boolean valid = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
+					(ch >= '0' && ch <= '9') || (ch < 128 && "!#$%&'*+-.^_`|~".indexOf(ch) >= 0);
+			if (!valid) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 

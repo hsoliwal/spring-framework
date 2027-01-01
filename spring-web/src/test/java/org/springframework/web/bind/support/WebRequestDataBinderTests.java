@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.bind.support;
@@ -21,6 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.Parameter;
@@ -28,8 +20,13 @@ import org.junit.jupiter.params.ParameterizedClass;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.beans.testfixture.beans.ITestBean;
 import org.springframework.beans.testfixture.beans.TestBean;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.DataBinder;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.multipart.support.StringMultipartFileEditor;
 import org.springframework.web.testfixture.servlet.MockHttpServletRequest;
@@ -37,6 +34,7 @@ import org.springframework.web.testfixture.servlet.MockMultipartFile;
 import org.springframework.web.testfixture.servlet.MockMultipartHttpServletRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.springframework.web.bind.WebDataBinder.DEFAULT_FIELD_DEFAULT_PREFIX;
 import static org.springframework.web.bind.WebDataBinder.DEFAULT_FIELD_MARKER_PREFIX;
 
@@ -303,6 +301,106 @@ class WebRequestDataBinderTests {
 		assertThat(target.getStringArray()[1]).isEqualTo("Eva");
 	}
 
+	@Test  // gh-37845
+	void defaultMaxNestedPathDepth() {
+		TestBean rod = new TestBean("rod", 31);
+		TestBean kerry = new TestBean("kerry", 35);
+		rod.setSpouse(kerry);
+		kerry.setSpouse(rod);
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(rod);
+		assertThat(binder.getMaxNestedPathDepth()).isEqualTo(WebDataBinder.DEFAULT_MAX_NESTED_PATH_DEPTH).isEqualTo(5);
+		assertThat(binder.getMaxNestedConstructorDepth()).isEqualTo(DataBinder.DEFAULT_MAX_NESTED_CONSTRUCTOR_DEPTH);
+
+		// depth == max
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter("spouse.spouse.spouse.spouse.spouse.name", "Kerry");
+		binder.bind(new ServletWebRequest(request));
+		assertThat(kerry.getName()).isEqualTo("Kerry");
+
+		// depth > max
+		MockHttpServletRequest tooDeep = new MockHttpServletRequest();
+		tooDeep.addParameter("spouse.spouse.spouse.spouse.spouse.spouse.name", "Rod");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new ServletWebRequest(tooDeep)))
+				.withMessageEndingWith("nesting depth exceeds the maximum of 5");
+		assertThat(rod.getName()).isEqualTo("rod");
+	}
+
+	@Test  // gh-37845
+	void defaultMaxNestedPathDepthDoesNotRestrictValidation() {
+		// 8 levels of nesting, with an invalid "name" at each level.
+		ValidatedNode root = new ValidatedNode();
+		ValidatedNode node = root;
+		for (int i = 0; i < 8; i++) {
+			node.setNext(new ValidatedNode());
+			node = node.getNext();
+		}
+		String deepField = "next.".repeat(8) + "name";
+
+		LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
+		validator.afterPropertiesSet();
+
+		WebRequestDataBinder binder = new WebRequestDataBinder(root);
+		binder.setValidator(validator);
+		binder.validate();
+
+		BindingResult bindingResult = binder.getBindingResult();
+		assertThat(bindingResult.getFieldErrorCount()).isEqualTo(9);
+		assertThat(bindingResult.getFieldError(deepField)).isNotNull();
+		assertThat(bindingResult.getFieldValue(deepField)).isNull();
+
+		// A request parameter with the same name still cannot be bound.
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter(deepField, "test");
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new ServletWebRequest(request)))
+				.withMessageEndingWith("nesting depth exceeds the maximum of 5");
+		assertThat(node.getName()).isNull();
+	}
+
+	@ParameterizedTest  // gh-37844
+	@ValueSource(strings = {
+			"spouse.spouse.spouse.name",
+			"_spouse.spouse.spouse.name",
+			"!spouse.spouse.spouse.name",
+			"spouse.spouse.spouse.stringArray[]"
+		})
+	void nestedPathDepthExceededIsRejected(String parameterName) {
+		TestBean target = new TestBean();
+		WebRequestDataBinder binder = new WebRequestDataBinder(target);
+		binder.setMaxNestedPathDepth(2);
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter(parameterName, "value");
+
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new ServletWebRequest(request)))
+				.withMessage("Invalid property path 'spouse.spouse.spouse': nesting depth exceeds the maximum of 2");
+		assertThat(target.getSpouse()).isNull();
+	}
+
+	@ParameterizedTest  // gh-37844
+	@ValueSource(strings = {
+			"bogus.spouse.spouse.name",
+			"_bogus.spouse.spouse.name",
+			"!bogus.spouse.spouse.name",
+			"bogus.spouse.spouse.stringArray[]"
+		})
+	void nestedPathDepthExceededForUnknownPropertyIsIgnored(String parameterName) {
+		TestBean target = new TestBean();
+		WebRequestDataBinder binder = new WebRequestDataBinder(target);
+		binder.setMaxNestedPathDepth(2);
+
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.addParameter(parameterName, "value");
+		request.addParameter("name", "test");
+		binder.bind(new ServletWebRequest(request));
+
+		assertThat(binder.getBindingResult().hasErrors()).isFalse();
+		assertThat(target.getName()).isEqualTo("test");
+	}
+
 
 	@ParameterizedClass  // gh-36625
 	@ValueSource(strings = { DEFAULT_FIELD_DEFAULT_PREFIX, DEFAULT_FIELD_MARKER_PREFIX })
@@ -434,6 +532,31 @@ class WebRequestDataBinderTests {
 
 	public enum MyEnum {
 		FOO, BAR
+	}
+
+	static class ValidatedNode {
+
+		@Valid
+		private @Nullable ValidatedNode next;
+
+		@NotNull
+		private @Nullable String name;
+
+		public @Nullable ValidatedNode getNext() {
+			return this.next;
+		}
+
+		public void setNext(@Nullable ValidatedNode next) {
+			this.next = next;
+		}
+
+		public @Nullable String getName() {
+			return this.name;
+		}
+
+		public void setName(@Nullable String name) {
+			this.name = name;
+		}
 	}
 
 	static class TestBeanWithConcreteSpouse extends TestBean {

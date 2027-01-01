@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter.json;
@@ -274,9 +263,9 @@ public abstract class AbstractJackson2HttpMessageConverter extends AbstractGener
 		if (!canWrite(mediaType)) {
 			return false;
 		}
-		if (mediaType != null && mediaType.getCharset() != null) {
+		if (mediaType != null) {
 			Charset charset = mediaType.getCharset();
-			if (!ENCODINGS.containsKey(charset.name())) {
+			if (charset != null && !ENCODINGS.containsKey(charset.name())) {
 				return false;
 			}
 		}
@@ -428,19 +417,15 @@ public abstract class AbstractJackson2HttpMessageConverter extends AbstractGener
 
 	/**
 	 * Determine the charset to use for JSON input.
-	 * <p>By default this is either the charset from the input {@code MediaType}
+	 * <p>By default, this is either the charset from the input {@code MediaType}
 	 * or otherwise falling back on {@code UTF-8}. Can be overridden in subclasses.
 	 * @param contentType the content type of the HTTP input message
 	 * @return the charset to use
 	 * @since 5.1.18
 	 */
 	protected Charset getCharset(@Nullable MediaType contentType) {
-		if (contentType != null && contentType.getCharset() != null) {
-			return contentType.getCharset();
-		}
-		else {
-			return StandardCharsets.UTF_8;
-		}
+		return (contentType != null && contentType.getCharset() != null ?
+				contentType.getCharset() : StandardCharsets.UTF_8);
 	}
 
 	@Override
@@ -548,11 +533,13 @@ public abstract class AbstractJackson2HttpMessageConverter extends AbstractGener
 	 * @return the JSON encoding to use (never {@code null})
 	 */
 	protected JsonEncoding getJsonEncoding(@Nullable MediaType contentType) {
-		if (contentType != null && contentType.getCharset() != null) {
+		if (contentType != null) {
 			Charset charset = contentType.getCharset();
-			JsonEncoding encoding = ENCODINGS.get(charset.name());
-			if (encoding != null) {
-				return encoding;
+			if (charset != null) {
+				JsonEncoding encoding = ENCODINGS.get(charset.name());
+				if (encoding != null) {
+					return encoding;
+				}
 			}
 		}
 		return JsonEncoding.UTF8;

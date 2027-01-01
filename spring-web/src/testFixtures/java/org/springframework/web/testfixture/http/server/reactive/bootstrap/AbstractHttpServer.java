@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.testfixture.http.server.reactive.bootstrap;
@@ -34,7 +23,10 @@ public abstract class AbstractHttpServer implements HttpServer {
 
 	protected Log logger = LogFactory.getLog(getClass().getName());
 
-	private String host = "0.0.0.0";
+	// Loopback rather than the wildcard address: on macOS a wildcard bind may be given an
+	// ephemeral port already used by another process on 127.0.0.1, which then answers
+	// requests meant for this server.
+	private String host = "127.0.0.1";
 
 	private int port = 0;
 
@@ -171,7 +163,7 @@ public abstract class AbstractHttpServer implements HttpServer {
 
 
 	private void reset() {
-		this.host = "0.0.0.0";
+		this.host = "127.0.0.1";
 		this.port = 0;
 		this.httpHandler = null;
 		this.handlerMap = null;

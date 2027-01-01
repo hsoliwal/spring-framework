@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.config.annotation;
@@ -436,7 +425,7 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 		if (supportedMediaTypes.contains(MediaType.APPLICATION_CBOR)) {
 			map.put("cbor", MediaType.APPLICATION_CBOR);
 		}
-		if (supportedMediaTypes.contains(MediaType.APPLICATION_ATOM_XML)) {
+		if (supportedMediaTypes.contains(MediaType.APPLICATION_YAML)) {
 			map.put("yaml", MediaType.APPLICATION_YAML);
 		}
 		return map;
@@ -809,7 +798,7 @@ public class WebMvcConfigurationSupport implements ApplicationContextAware, Serv
 	 * Add custom {@link HandlerMethodArgumentResolver HandlerMethodArgumentResolvers}
 	 * to use in addition to the ones registered by default.
 	 * <p>Custom argument resolvers are invoked before built-in resolvers except for
-	 * those that rely on the presence of annotations (for example, {@code @RequestParameter},
+	 * those that rely on the presence of annotations (for example, {@code @RequestParam},
 	 * {@code @PathVariable}, etc). The latter can be customized by configuring the
 	 * {@link RequestMappingHandlerAdapter} directly.
 	 * @param argumentResolvers the list of custom converters (initially an empty list)

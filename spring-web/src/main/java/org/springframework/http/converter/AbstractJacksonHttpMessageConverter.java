@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter;
@@ -273,9 +262,9 @@ public abstract class AbstractJacksonHttpMessageConverter<T extends ObjectMapper
 		if (!canWrite(mediaType)) {
 			return false;
 		}
-		if (mediaType != null && mediaType.getCharset() != null) {
+		if (mediaType != null) {
 			Charset charset = mediaType.getCharset();
-			if (!ENCODINGS.containsKey(charset.name())) {
+			if (charset != null && !ENCODINGS.containsKey(charset.name())) {
 				return false;
 			}
 		}
@@ -388,12 +377,8 @@ public abstract class AbstractJacksonHttpMessageConverter<T extends ObjectMapper
 	 * @return the charset to use
 	 */
 	protected Charset getCharset(@Nullable MediaType contentType) {
-		if (contentType != null && contentType.getCharset() != null) {
-			return contentType.getCharset();
-		}
-		else {
-			return StandardCharsets.UTF_8;
-		}
+		return (contentType != null && contentType.getCharset() != null ?
+				contentType.getCharset() : StandardCharsets.UTF_8);
 	}
 
 	@Override
@@ -446,6 +431,10 @@ public abstract class AbstractJacksonHttpMessageConverter<T extends ObjectMapper
 			throw new HttpMessageConversionException("Type definition error: " + ex.getType(), ex);
 		}
 		catch (JacksonException ex) {
+			// I/O error wrapped by Jackson, as a DatabindException if within a serializer
+			if (ex.getCause() instanceof IOException ioEx) {
+				throw ioEx;
+			}
 			throw new HttpMessageNotWritableException("Could not write JSON: " + ex.getOriginalMessage(), ex);
 		}
 	}
@@ -497,11 +486,13 @@ public abstract class AbstractJacksonHttpMessageConverter<T extends ObjectMapper
 	 * @return the JSON encoding to use (never {@code null})
 	 */
 	protected JsonEncoding getJsonEncoding(@Nullable MediaType contentType) {
-		if (contentType != null && contentType.getCharset() != null) {
+		if (contentType != null) {
 			Charset charset = contentType.getCharset();
-			JsonEncoding encoding = ENCODINGS.get(charset.name());
-			if (encoding != null) {
-				return encoding;
+			if (charset != null) {
+				JsonEncoding encoding = ENCODINGS.get(charset.name());
+				if (encoding != null) {
+					return encoding;
+				}
 			}
 		}
 		return JsonEncoding.UTF8;

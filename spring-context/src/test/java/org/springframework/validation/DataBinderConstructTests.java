@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.validation;
@@ -28,13 +17,15 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import org.springframework.beans.BeanInstantiationException;
-import org.springframework.beans.ConfigurablePropertyAccessor;
+import org.springframework.beans.MutablePropertyValues;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ResolvableType;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.util.Assert;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
  * Tests for {@link DataBinder} with constructor binding.
@@ -275,36 +266,130 @@ class DataBinderConstructTests {
 		assertThat(target.integerMapList().get(1)).containsOnly(Map.entry("a", 3), Map.entry("b", 4));
 	}
 
-	@Test  // gh-37252
-	void maxNestedPathDepth() {
+	@Test  // gh-37842
+	void defaultMaxNestedConstructorDepth() {
 		DataBinder binder = initDataBinder(NodeRecord.class);
-		binder.setMaxNestedPathDepth(2);
+
+		assertThat(binder.getMaxNestedConstructorDepth())
+				.isEqualTo(DataBinder.DEFAULT_MAX_NESTED_CONSTRUCTOR_DEPTH)
+				.isEqualTo(100);
+	}
+
+	@Test  // gh-37842
+	void negativeMaxNestedConstructorDepthIsRejected() {
+		DataBinder binder = initDataBinder(NodeRecord.class);
+
+		assertThatIllegalArgumentException()
+				.isThrownBy(() -> binder.setMaxNestedConstructorDepth(-1))
+				.withMessage("'maxNestedConstructorDepth' must not be negative");
+	}
+
+	@Test  // gh-37252, gh-37842
+	void maxNestedConstructorDepth() {
+		DataBinder binder = initDataBinder(NodeRecord.class);
+		binder.setMaxNestedConstructorDepth(2);
 
 		// depth == max
 		binder.construct(new MapValueResolver(Map.of("next.next.value", "enigma")));
 		NodeRecord target = getTarget(binder);
 		assertThat(target.next().next().value()).isEqualTo("enigma");
+		assertThat(target.next().next().next()).isNull();
 
 		// depth > max
 		DataBinder tooDeep = initDataBinder(NodeRecord.class);
-		tooDeep.setMaxNestedPathDepth(2);
+		tooDeep.setMaxNestedConstructorDepth(2);
 		assertThatExceptionOfType(BeanInstantiationException.class)
 				.isThrownBy(() -> tooDeep.construct(new MapValueResolver(Map.of("next.next.next.value", "enigma"))))
 				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
-						"exceeds the maximum of %d", NodeRecord.class.getName(), "next.next.next", 2);
+						"exceeds the maximum of %d", NodeRecord.class.getName(), "next.next.next", 2)
+				.havingCause()
+				.isExactlyInstanceOf(PropertyPathDepthExceededException.class)
+				.withMessage("Invalid property path 'next.next.next': nesting depth exceeds the maximum of 2");
 	}
 
-	@Test  // gh-37252
-	void maxNestedPathDepthProtectsAgainstStackOverflow() {
+	@Test  // gh-37842
+	void maxNestedConstructorDepthOfZeroDisablesNestedConstructorArguments() {
+		DataBinder binder = initDataBinder(NodeRecord.class);
+		binder.setMaxNestedConstructorDepth(0);
+
+		binder.construct(new MapValueResolver(Map.of("value", "enigma")));
+		NodeRecord target = getTarget(binder);
+		assertThat(target.value()).isEqualTo("enigma");
+		assertThat(target.next()).isNull();
+
+		DataBinder tooDeep = initDataBinder(NodeRecord.class);
+		tooDeep.setMaxNestedConstructorDepth(0);
+		assertThatExceptionOfType(BeanInstantiationException.class)
+				.isThrownBy(() -> tooDeep.construct(new MapValueResolver(Map.of("next.value", "enigma"))))
+				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
+						"exceeds the maximum of %d", NodeRecord.class.getName(), "next", 0);
+	}
+
+	@Test  // gh-37842
+	void maxNestedPathDepthDoesNotApplyToConstructorBinding() {
+		DataBinder binder = initDataBinder(NodeRecord.class);
+		binder.setMaxNestedPathDepth(1);
+
+		binder.construct(new MapValueResolver(Map.of("next.next.next.value", "enigma")));
+		NodeRecord target = getTarget(binder);
+		assertThat(target.next().next().next().value()).isEqualTo("enigma");
+	}
+
+	@Test  // gh-37252, gh-37842
+	void maxNestedConstructorDepthProtectsAgainstStackOverflow() {
 		DataBinder binder = initDataBinder(NodeRecord.class);
 
 		String propertyPath = "next.".repeat(100_000) + "value";
-		int maxDepth = ConfigurablePropertyAccessor.DEFAULT_MAX_NESTED_PATH_DEPTH;
+		int maxDepth = DataBinder.DEFAULT_MAX_NESTED_CONSTRUCTOR_DEPTH;
 		String tooDeepPath = "next.".repeat(maxDepth) + "next";
 		assertThatExceptionOfType(BeanInstantiationException.class)
 				.isThrownBy(() -> binder.construct(new MapValueResolver(Map.of(propertyPath, "enigma"))))
 				.withMessage("Failed to instantiate [%s]: Nesting depth of property path '%s' " +
-						"exceeds the maximum of %d", NodeRecord.class.getName(), tooDeepPath, maxDepth);
+						"exceeds the maximum of %d", NodeRecord.class.getName(), tooDeepPath, maxDepth)
+				.havingCause()
+				.isExactlyInstanceOf(PropertyPathDepthExceededException.class);
+	}
+
+	@Test  // gh-37844
+	void propertyBindingAfterConstructorBindingIgnoresNestedPathDepthForConstructorArguments() {
+		Map<String, Object> values = Map.of("next.next.next.value", "enigma");
+
+		for (Class<?> targetType : List.of(NodeRecord.class, NodeClass.class)) {
+			DataBinder binder = initDataBinder(targetType);
+			binder.setMaxNestedPathDepth(1);
+			binder.construct(new MapValueResolver(values));
+			Object target = getTarget(binder);
+
+			// The same values are subsequently supplied for property binding.
+			binder.bind(new MutablePropertyValues(values));
+			assertThat(binder.getBindingResult().hasErrors()).isFalse();
+			assertThat(binder.getTarget()).isSameAs(target);
+
+			// The values bound via the constructor are retained.
+			assertThat(target).extracting("value").isNull();
+			assertThat(target).extracting("next.value").isNull();
+			assertThat(target).extracting("next.next.value").isNull();
+			assertThat(target).extracting("next.next.next.value").isEqualTo("enigma");
+			assertThat(target).extracting("next.next.next.next").isNull();
+		}
+	}
+
+	@Test  // gh-37844
+	void propertyBindingAfterConstructorBindingRejectsNestedPathDepthForOtherProperties() {
+		DataBinder binder = initDataBinder(NodeClass.class);
+		binder.setMaxNestedPathDepth(1);
+		binder.construct(new MapValueResolver(Map.of("value", "enigma")));
+		NodeClass target = getTarget(binder);
+
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
+				.isThrownBy(() -> binder.bind(new MutablePropertyValues(Map.of("sibling.sibling.sibling.value", "x"))))
+				.withMessage("Invalid property path 'sibling.sibling': nesting depth exceeds the maximum of 1");
+
+		// The values bound via the constructor are retained, and nothing was bound via the setter.
+		assertThat(binder.getTarget()).isSameAs(target);
+		assertThat(target.getValue()).isEqualTo("enigma");
+		assertThat(target.getNext()).isNull();
+		assertThat(target.getSibling()).isNull();
 	}
 
 	@Test  // gh-37640
@@ -526,6 +611,42 @@ class DataBinderConstructTests {
 	 * bounded by the supplied input rather than by the structure of the type.
 	 */
 	private record NodeRecord(@Nullable NodeRecord next, @Nullable String value) {
+	}
+
+
+	/**
+	 * A self-referential class with constructor arguments, which are exposed
+	 * as read-only properties, as well as a read-write property.
+	 */
+	static class NodeClass {
+
+		private final @Nullable NodeClass next;
+
+		private final @Nullable String value;
+
+		private @Nullable NodeClass sibling;
+
+		NodeClass(@Nullable NodeClass next, @Nullable String value) {
+			this.next = next;
+			this.value = value;
+		}
+
+		public @Nullable NodeClass getNext() {
+			return this.next;
+		}
+
+		public @Nullable String getValue() {
+			return this.value;
+		}
+
+		public @Nullable NodeClass getSibling() {
+			return this.sibling;
+		}
+
+		@SuppressWarnings("unused")
+		public void setSibling(@Nullable NodeClass sibling) {
+			this.sibling = sibling;
+		}
 	}
 
 

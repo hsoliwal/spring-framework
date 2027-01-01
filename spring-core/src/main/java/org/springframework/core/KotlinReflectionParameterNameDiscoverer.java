@@ -1,23 +1,14 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Executable;
 import java.lang.reflect.Method;
+import java.lang.reflect.Parameter;
 import java.util.List;
 
 import kotlin.reflect.KFunction;
@@ -43,6 +34,10 @@ public class KotlinReflectionParameterNameDiscoverer implements ParameterNameDis
 	@Override
 	public @Nullable String @Nullable [] getParameterNames(Method method) {
 		if (KotlinDetector.isKotlinType(method.getDeclaringClass())) {
+			String[] parameterNames = getJavaParameterNames(method);
+			if (parameterNames != null) {
+				return parameterNames;
+			}
 			try {
 				KFunction<?> function = ReflectJvmMapping.getKotlinFunction(method);
 				return (function != null ? getParameterNames(function.getParameters()) : null);
@@ -56,6 +51,10 @@ public class KotlinReflectionParameterNameDiscoverer implements ParameterNameDis
 	@Override
 	public @Nullable String @Nullable [] getParameterNames(Constructor<?> ctor) {
 		if (!ctor.getDeclaringClass().isEnum() && KotlinDetector.isKotlinType(ctor.getDeclaringClass())) {
+			String[] parameterNames = getJavaParameterNames(ctor);
+			if (parameterNames != null) {
+				return parameterNames;
+			}
 			try {
 				KFunction<?> function = ReflectJvmMapping.getKotlinFunction(ctor);
 				if (function != null) {
@@ -66,6 +65,25 @@ public class KotlinReflectionParameterNameDiscoverer implements ParameterNameDis
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Return the parameter names available via Java reflection, or {@code null} if not
+	 * available or if there is any compiler-generated parameter (for example, an outer
+	 * instance, an extension receiver or a continuation) which requires Kotlin reflection.
+	 */
+	private static String @Nullable [] getJavaParameterNames(Executable executable) {
+		Parameter[] parameters = executable.getParameters();
+		String[] parameterNames = new String[parameters.length];
+		for (int i = 0; i < parameters.length; i++) {
+			Parameter parameter = parameters[i];
+			if (!parameter.isNamePresent() || parameter.isImplicit() || parameter.isSynthetic() ||
+					parameter.getName().startsWith("$")) {
+				return null;
+			}
+			parameterNames[i] = parameter.getName();
+		}
+		return parameterNames;
 	}
 
 	private @Nullable String @Nullable [] getParameterNames(List<KParameter> parameters) {

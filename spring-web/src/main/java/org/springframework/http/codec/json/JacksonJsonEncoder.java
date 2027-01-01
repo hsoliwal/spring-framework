@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec.json;
@@ -49,16 +38,17 @@ import org.springframework.util.MimeType;
  */
 public class JacksonJsonEncoder extends AbstractJacksonEncoder<JsonMapper> {
 
-	private static final List<MimeType> problemDetailMimeTypes =
-			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
-
 	private static final MimeType[] DEFAULT_JSON_MIME_TYPES = new MimeType[] {
 			MediaType.APPLICATION_JSON,
 			new MediaType("application", "*+json"),
 			MediaType.APPLICATION_NDJSON,
-			MediaType.APPLICATION_JSONL
-	};
+			MediaType.APPLICATION_JSONL};
 
+	private static final List<MimeType> PROBLEM_DETAIL_MIME_TYPES =
+			Collections.singletonList(MediaType.APPLICATION_PROBLEM_JSON);
+
+	private static final List<MediaType> STREAMING_MEDIA_TYPES =
+			List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL);
 
 	private final @Nullable PrettyPrinter ssePrettyPrinter;
 
@@ -100,7 +90,7 @@ public class JacksonJsonEncoder extends AbstractJacksonEncoder<JsonMapper> {
 	 */
 	public JacksonJsonEncoder(JsonMapper.Builder builder, MimeType... mimeTypes) {
 		super(builder.addMixIn(ProblemDetail.class, ProblemDetailJacksonMixin.class), mimeTypes);
-		setStreamingMediaTypes(List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL));
+		setStreamingMediaTypes(STREAMING_MEDIA_TYPES);
 		this.ssePrettyPrinter = initSsePrettyPrinter();
 	}
 
@@ -111,7 +101,7 @@ public class JacksonJsonEncoder extends AbstractJacksonEncoder<JsonMapper> {
 	 */
 	public JacksonJsonEncoder(JsonMapper mapper, MimeType... mimeTypes) {
 		super(mapper, mimeTypes);
-		setStreamingMediaTypes(List.of(MediaType.APPLICATION_NDJSON, MediaType.APPLICATION_JSONL));
+		setStreamingMediaTypes(STREAMING_MEDIA_TYPES);
 		this.ssePrettyPrinter = initSsePrettyPrinter();
 	}
 
@@ -129,7 +119,7 @@ public class JacksonJsonEncoder extends AbstractJacksonEncoder<JsonMapper> {
 
 	@Override
 	protected List<MimeType> getMediaTypesForProblemDetail() {
-		return problemDetailMimeTypes;
+		return PROBLEM_DETAIL_MIME_TYPES;
 	}
 
 	@Override

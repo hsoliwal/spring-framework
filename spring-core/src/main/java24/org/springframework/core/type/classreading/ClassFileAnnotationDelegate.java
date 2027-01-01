@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.core.type.classreading;
@@ -21,12 +10,11 @@ import java.lang.classfile.AnnotationElement;
 import java.lang.classfile.AnnotationValue;
 import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.reflect.Array;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
 
@@ -49,11 +37,17 @@ abstract class ClassFileAnnotationDelegate {
 	static MergedAnnotations createMergedAnnotations(
 			String className, RuntimeVisibleAnnotationsAttribute annotationAttribute, @Nullable ClassLoader classLoader) {
 
-		List<MergedAnnotation<?>> annotations = annotationAttribute.annotations()
-				.stream()
-				.map(ann -> createMergedAnnotation(className, ann, classLoader))
-				.filter(Objects::nonNull)
-				.collect(Collectors.toList());
+		List<Annotation> rawAnnotations = annotationAttribute.annotations();
+		if (rawAnnotations.isEmpty()) {
+			return MergedAnnotations.of(Collections.emptyList());
+		}
+		List<MergedAnnotation<?>> annotations = new ArrayList<>(rawAnnotations.size());
+		for (Annotation ann : rawAnnotations) {
+			MergedAnnotation<?> merged = createMergedAnnotation(className, ann, classLoader);
+			if (merged != null) {
+				annotations.add(merged);
+			}
+		}
 		return MergedAnnotations.of(annotations);
 	}
 

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.function;
@@ -425,7 +414,7 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 		protected @Nullable ModelAndView writeToInternal(HttpServletRequest servletRequest, HttpServletResponse servletResponse,
 				Context context) throws ServletException, IOException {
 
-			DeferredResult<?> deferredResult = new DeferredResult<>();
+			DeferredResult<ServerResponse> deferredResult = new DeferredResult<>();
 			DefaultAsyncServerResponse.writeAsync(servletRequest, servletResponse, deferredResult);
 
 			entity().subscribe(new DeferredResultSubscriber(servletRequest, servletResponse, context, deferredResult));
@@ -441,14 +430,14 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 
 			private final Context context;
 
-			private final DeferredResult<?> deferredResult;
+			private final DeferredResult<ServerResponse> deferredResult;
 
 			private @Nullable Subscription subscription;
 
 
 			public DeferredResultSubscriber(HttpServletRequest servletRequest,
 					HttpServletResponse servletResponse, Context context,
-					DeferredResult<?> deferredResult) {
+					DeferredResult<ServerResponse> deferredResult) {
 
 				this.servletRequest = servletRequest;
 				this.servletResponse = new NoContentLengthResponseWrapper(servletResponse);
@@ -484,10 +473,16 @@ final class DefaultEntityResponseBuilder<T> implements EntityResponse.Builder<T>
 			@Override
 			public void onError(Throwable t) {
 				try {
-					handleError(t, this.servletRequest, this.servletResponse, this.context);
+					ServerResponse errorResponse = errorResponse(t, this.servletRequest);
+					if (errorResponse != null) {
+						this.deferredResult.setResult(errorResponse);
+					}
+					else {
+						this.deferredResult.setErrorResult(t);
+					}
 				}
-				catch (ServletException | IOException handlingThrowable) {
-					this.deferredResult.setErrorResult(handlingThrowable);
+				catch (RuntimeException ex) {
+					this.deferredResult.setErrorResult(ex);
 				}
 			}
 

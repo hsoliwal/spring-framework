@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.server.reactive;
@@ -26,7 +15,7 @@ import org.springframework.util.Assert;
 
 /**
  * {@code HttpHandler} delegating requests to one of several {@code HttpHandler}'s
- * based on simple, prefix-based mappings.
+ * based on simple, prefix-based mappings that match on full path segments.
  *
  * <p>This is intended as a coarse-grained mechanism for delegating requests to
  * one of several applications -- each represented by an {@code HttpHandler}, with
@@ -66,7 +55,7 @@ public class ContextPathCompositeHandler implements HttpHandler {
 		// Remove underlying context path first (for example, Servlet container)
 		String path = request.getPath().pathWithinApplication().value();
 		return this.handlerMap.entrySet().stream()
-				.filter(entry -> path.startsWith(entry.getKey()))
+				.filter(entry -> matchesContextPath(path, entry.getKey()))
 				.findFirst()
 				.map(entry -> {
 					String contextPath = request.getPath().contextPath().value() + entry.getKey();
@@ -77,6 +66,16 @@ public class ContextPathCompositeHandler implements HttpHandler {
 					response.setStatusCode(HttpStatus.NOT_FOUND);
 					return response.setComplete();
 				});
+	}
+
+	private static boolean matchesContextPath(String path, String contextPath) {
+		// Root mapping matches any path
+		if (contextPath.equals("/")) {
+			return true;
+		}
+		int contextPathLength = contextPath.length();
+		return (path.startsWith(contextPath) &&
+				(path.length() == contextPathLength || path.charAt(contextPathLength) == '/'));
 	}
 
 }

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.codec;
@@ -57,6 +46,7 @@ public abstract class KotlinSerializationBinaryEncoder<T extends BinaryFormat> e
 	// ByteArraySequence encoding needed for now, see https://github.com/Kotlin/kotlinx.serialization/issues/204 for more details
 	private final ByteArrayEncoder byteArrayEncoder = new ByteArrayEncoder();
 
+
 	/**
 	 * Creates a new instance with the given format and supported mime types
 	 * which only encodes types annotated with
@@ -77,25 +67,16 @@ public abstract class KotlinSerializationBinaryEncoder<T extends BinaryFormat> e
 		super(format, typePredicate, supportedMimeTypes);
 	}
 
+
 	@Override
 	public boolean canEncode(ResolvableType elementType, @Nullable MimeType mimeType) {
 		return canSerialize(elementType, mimeType);
 	}
 
 	@Override
-	public List<MimeType> getEncodableMimeTypes() {
-		return supportedMimeTypes();
-	}
-
-	@Override
-	public List<MimeType> getEncodableMimeTypes(ResolvableType elementType) {
-		return supportedMimeTypes();
-	}
-
-	@Override
 	public Flux<DataBuffer> encode(Publisher<?> inputStream, DataBufferFactory bufferFactory,
-			ResolvableType elementType,
-			@Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+			ResolvableType elementType, @Nullable MimeType mimeType, @Nullable Map<String, Object> hints) {
+
 		if (inputStream instanceof Mono) {
 			return Mono.from(inputStream)
 					.map(value -> encodeValue(value, bufferFactory, elementType, mimeType, hints))
@@ -121,4 +102,15 @@ public abstract class KotlinSerializationBinaryEncoder<T extends BinaryFormat> e
 		byte[] bytes = format().encodeToByteArray(serializer, value);
 		return this.byteArrayEncoder.encodeValue(bytes, bufferFactory, valueType, mimeType, null);
 	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes() {
+		return supportedMimeTypes();
+	}
+
+	@Override
+	public List<MimeType> getEncodableMimeTypes(ResolvableType elementType) {
+		return supportedMimeTypes();
+	}
+
 }

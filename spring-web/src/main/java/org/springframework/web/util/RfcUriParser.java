@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.util;
@@ -166,7 +155,11 @@ abstract class RfcUriParser {
 			public void handleNext(InternalParser parser, char c, int i) {
 				switch (c) {
 					case '/' -> parser.captureHost().advanceTo(PATH, i);
-					case ':' -> parser.captureHostIfNotEmpty().advanceTo(PORT, i + 1);
+					case ':' -> {
+						if (!parser.isInPassword()) {
+							parser.captureHostIfNotEmpty().advanceTo(PORT, i + 1);
+						}
+					}
 					case '?' -> parser.captureHostIfNotEmpty().advanceTo(QUERY, i + 1);
 					case '#' -> parser.captureHostIfNotEmpty().advanceTo(FRAGMENT, i + 1);
 					case '@' -> parser.captureUser().componentIndex(i + 1);
@@ -239,6 +232,11 @@ abstract class RfcUriParser {
 				}
 				else if (c == '?' || c == '#') {
 					parser.capturePort().advanceTo((c == '?' ? QUERY : FRAGMENT), i + 1);
+				}
+				else if (c == ':') {
+					// Another ':' likely a password, not a port
+					verify(!parser.hasUser(), parser, "Bad authority");
+					parser.switchPortForPassword().advanceTo(HOST);
 				}
 				else if (!Character.isDigit(c)) {
 					if (parser.processCurlyBrackets(c)) {
@@ -518,6 +516,10 @@ abstract class RfcUriParser {
 			if (this.index > this.componentIndex) {
 				this.fragment = captureComponent("fragment");
 			}
+		}
+
+		public boolean isInPassword() {
+			return this.inPassword;
 		}
 
 		public InternalParser switchPortForFullPassword() {

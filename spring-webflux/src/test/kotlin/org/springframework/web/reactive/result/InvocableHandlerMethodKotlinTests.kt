@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.result
@@ -221,6 +210,13 @@ class InvocableHandlerMethodKotlinTests {
 	}
 
 	@Test
+	fun nullableValueClassReturnValue() {
+		val method = ValueClassController::nullableValueClassReturnValue.javaMethod!!
+		val result = invoke(ValueClassController(), method)
+		assertHandlerResultValue(result, null)
+	}
+
+	@Test
 	fun nestedValueClassReturnValue() {
 		val method = ValueClassController::nestedValueClassReturnValue.javaMethod!!
 		val result = invoke(ValueClassController(), method)
@@ -230,6 +226,13 @@ class InvocableHandlerMethodKotlinTests {
 	@Test
 	fun resultOfUnitReturnValue() {
 		val method = ValueClassController::resultOfUnitReturnValue.javaMethod!!
+		val result = invoke(ValueClassController(), method)
+		assertHandlerResultValue(result, null)
+	}
+
+	@Test
+	fun resultOfNullReturnValue() {
+		val method = ValueClassController::resultOfNullReturnValue.javaMethod!!
 		val result = invoke(ValueClassController(), method)
 		assertHandlerResultValue(result, null)
 	}
@@ -298,8 +301,22 @@ class InvocableHandlerMethodKotlinTests {
 	}
 
 	@Test
+	fun suspendingNullableValueClassReturnValue() {
+		val method = SuspendingValueClassController::nullableValueClassReturnValue.javaMethod!!
+		val result = invoke(SuspendingValueClassController(), method)
+		assertComplete(result)
+	}
+
+	@Test
 	fun suspendingResultOfUnitReturnValue() {
 		val method = SuspendingValueClassController::resultOfUnitReturnValue.javaMethod!!
+		val result = invoke(SuspendingValueClassController(), method)
+		assertComplete(result)
+	}
+
+	@Test
+	fun suspendingResultOfNullReturnValue() {
+		val method = SuspendingValueClassController::resultOfNullReturnValue.javaMethod!!
 		val result = invoke(SuspendingValueClassController(), method)
 		assertComplete(result)
 	}
@@ -492,9 +509,13 @@ class InvocableHandlerMethodKotlinTests {
 
 		fun valueClassReturnValue() = StringValueClass("foo")
 
+		fun nullableValueClassReturnValue() = NullableStringValueClass(null)
+
 		fun nestedValueClassReturnValue() = NestedStringValueClass(StringValueClass("foo"))
 
 		fun resultOfUnitReturnValue() = Result.success(Unit)
+
+		fun resultOfNullReturnValue() = Result.success<String?>(null)
 
 		fun valueClassWithDefault(limit: DoubleValueClass = DoubleValueClass(3.1)) = "${limit.value}"
 
@@ -517,9 +538,19 @@ class InvocableHandlerMethodKotlinTests {
 			return StringValueClass("foo")
 		}
 
+		suspend fun nullableValueClassReturnValue(): NullableStringValueClass {
+			delay(1)
+			return NullableStringValueClass(null)
+		}
+
 		suspend fun resultOfUnitReturnValue(): Result<Unit> {
 			delay(1)
 			return Result.success(Unit)
+		}
+
+		suspend fun resultOfNullReturnValue(): Result<String?> {
+			delay(1)
+			return Result.success(null)
 		}
 
 		suspend fun valueClassWithDefault(limit: DoubleValueClass = DoubleValueClass(3.1)): String {
@@ -576,6 +607,9 @@ class InvocableHandlerMethodKotlinTests {
 
 	@JvmInline
 	value class StringValueClass(val value: String)
+
+	@JvmInline
+	value class NullableStringValueClass(val value: String?)
 
 	@JvmInline
 	value class NestedStringValueClass(val value: StringValueClass)

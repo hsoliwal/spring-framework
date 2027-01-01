@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.servlet.view.document;
@@ -25,7 +14,9 @@ import com.lowagie.text.pdf.PdfStamper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.context.ApplicationContextException;
 import org.springframework.util.Assert;
+import org.springframework.web.servlet.resource.ResourceHandlerUtils;
 import org.springframework.web.servlet.view.AbstractUrlBasedView;
 
 /**
@@ -80,7 +71,8 @@ public abstract class AbstractPdfStamperView extends AbstractUrlBasedView {
 	/**
 	 * Read the raw PDF resource into an iText PdfReader.
 	 * <p>The default implementation resolve the specified "url" property
-	 * as ApplicationContext resource.
+	 * as ApplicationContext resource, after rejecting locations that are
+	 * URLs or that contain invalid path sequences.
 	 * @return the PdfReader instance
 	 * @throws IOException if resource access failed
 	 * @see #setUrl
@@ -88,7 +80,11 @@ public abstract class AbstractPdfStamperView extends AbstractUrlBasedView {
 	protected PdfReader readPdfResource() throws IOException {
 		String url = getUrl();
 		Assert.state(url != null, "'url' not set");
-		return new PdfReader(obtainApplicationContext().getResource(url).getInputStream());
+		String location = ResourceHandlerUtils.normalizeInputPath(url);
+		if (ResourceHandlerUtils.shouldIgnoreInputPath(location)) {
+			throw new ApplicationContextException("Invalid PDF resource location '" + url + "'");
+		}
+		return new PdfReader(obtainApplicationContext().getResource(location).getInputStream());
 	}
 
 	/**

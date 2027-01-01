@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.servlet.client;
@@ -295,7 +284,7 @@ class DefaultRestTestClient implements RestTestClient {
 								byte[] requestBody = wiretapInterceptor.getRequestContent(this.requestId);
 								return new ExchangeResult(
 										request, response, this.uriTemplate, requestBody, converterDelegate);
-							}, false),
+							}, true),
 					DefaultRestTestClient.this.entityResultConsumer);
 		}
 
@@ -415,7 +404,7 @@ class DefaultRestTestClient implements RestTestClient {
 		}
 
 		@Override
-		public <T extends S, R> T value(Function<@Nullable B, @Nullable R> bodyMapper, Consumer<? super @Nullable R> consumer) {
+		public <T extends S, R extends @Nullable Object> T value(Function<@Nullable B, R> bodyMapper, Consumer<? super R> consumer) {
 			this.result.assertWithDiagnostics(() -> {
 				B body = this.result.getResponseBody();
 				consumer.accept(bodyMapper.apply(body));
@@ -558,16 +547,19 @@ class DefaultRestTestClient implements RestTestClient {
 	private record MessageConverterMappingProvider(JsonConverterDelegate delegate) implements MappingProvider {
 
 		@Override
-		public <T> T map(Object value, Class<T> targetType, Configuration configuration) {
+		public <T> @Nullable T map(@Nullable Object value, Class<T> targetType, Configuration configuration) {
 			return mapToTargetType(value, ResolvableType.forClass(targetType));
 		}
 
 		@Override
-		public <T> T map(Object value, TypeRef<T> targetType, Configuration configuration) {
+		public <T> @Nullable T map(@Nullable Object value, TypeRef<T> targetType, Configuration configuration) {
 			return mapToTargetType(value, ResolvableType.forType(targetType.getType()));
 		}
 
-		private <T> T mapToTargetType(Object value, ResolvableType targetType) {
+		private <T> @Nullable T mapToTargetType(@Nullable Object value, ResolvableType targetType) {
+			if (value == null) {
+				return null;
+			}
 			try {
 				return delegate().map(value, targetType);
 			}

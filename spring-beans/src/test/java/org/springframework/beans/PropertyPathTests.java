@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.beans;
@@ -260,20 +249,24 @@ class PropertyPathTests {
 
 	@Test
 	void failsWhenExceedsNestingDepth() {
-		assertThatExceptionOfType(InvalidPropertyPathException.class)
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
 				.isThrownBy(() ->
 						PropertyPath.parse("one.two.three[1].four", PropertyPath.Options.withMaxNestedPathDepth(2)))
-				.withMessageContaining("nesting depth exceeds the maximum of 2");
+				.withMessage("Invalid property path 'one.two.three[1]': nesting depth exceeds the maximum of 2")
+				.satisfies(ex -> {
+					assertThat(ex.getPropertyPath()).isEqualTo("one.two.three[1]");
+					assertThat(ex.getMaxNestedPathDepth()).isEqualTo(2);
+				});
 	}
 
 	@Test  // gh-37642
 	void failsWhenExceedsNestingDepthWithoutParsingRemainder() {
 		// The malformed suffix is never reached: parsing stops at the first
 		// segment beyond the maximum nesting depth.
-		assertThatExceptionOfType(InvalidPropertyPathException.class)
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
 				.isThrownBy(() ->
 						PropertyPath.parse("a.".repeat(10) + "b]", PropertyPath.Options.withMaxNestedPathDepth(2)))
-				.withMessageContaining("nesting depth exceeds the maximum of 2");
+				.withMessage("Invalid property path 'a.a.a': nesting depth exceeds the maximum of 2");
 	}
 
 	@Test  // gh-37642
@@ -294,9 +287,11 @@ class PropertyPathTests {
 	@ValueSource(ints = {0, 1, 2})
 	void failsWhenExceedsNestingDepthByOne(int maxNestedPathDepth) {
 		String path = "one" + ".one".repeat(maxNestedPathDepth + 1);
-		assertThatExceptionOfType(InvalidPropertyPathException.class)
+		String reportedPath = "one" + ".one".repeat(maxNestedPathDepth);
+		assertThatExceptionOfType(PropertyPathDepthExceededException.class)
 				.isThrownBy(() -> PropertyPath.parse(path, PropertyPath.Options.withMaxNestedPathDepth(maxNestedPathDepth)))
-				.withMessageContaining("nesting depth exceeds the maximum of " + maxNestedPathDepth);
+				.withMessage("Invalid property path '%s': nesting depth exceeds the maximum of %d",
+						reportedPath, maxNestedPathDepth);
 	}
 
 	@Test

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.http.converter.xml;
@@ -20,6 +9,7 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.List;
+import java.util.Queue;
 import java.util.Set;
 
 import javax.xml.stream.XMLInputFactory;
@@ -100,6 +90,18 @@ class Jaxb2CollectionHttpMessageConverterTests {
 		assertThat(result).as("Invalid result").hasSize(2);
 		assertThat(result.contains(new RootElement("1"))).as("Invalid result").isTrue();
 		assertThat(result.contains(new RootElement("2"))).as("Invalid result").isTrue();
+	}
+
+	@Test
+	@SuppressWarnings("unchecked")
+	void readXmlRootElementQueue() throws Exception {
+		String content = "<list><rootElement><type s=\"1\"/></rootElement><rootElement><type s=\"2\"/></rootElement></list>";
+		MockHttpInputMessage inputMessage = new MockHttpInputMessage(content.getBytes(StandardCharsets.UTF_8));
+		Type queueType = new ParameterizedTypeReference<Queue<RootElement>>() {}.getType();
+		Object result = converter.read(queueType, null, inputMessage);
+
+		assertThat(result).isInstanceOf(Queue.class);
+		assertThat((Queue<RootElement>) result).hasSize(2);
 	}
 
 	@Test

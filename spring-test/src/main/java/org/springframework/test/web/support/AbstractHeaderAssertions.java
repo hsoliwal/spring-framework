@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.test.web.support;
@@ -158,10 +147,11 @@ public abstract class AbstractHeaderAssertions <E, R> {
 
 	/**
 	 * Consume the first value of the named response header.
+	 * <p>The consumer is invoked with {@code null} if the header is not present.
 	 * @param name the header name
 	 * @param consumer the consumer to use
 	 */
-	public R value(String name, Consumer<String> consumer) {
+	public R value(String name, Consumer<@Nullable String> consumer) {
 		String value = getResponseHeaders().getFirst(name);
 		assertWithDiagnostics(() -> consumer.accept(value));
 		return this.responseSpec;
@@ -169,10 +159,11 @@ public abstract class AbstractHeaderAssertions <E, R> {
 
 	/**
 	 * Consume all values of the named response header.
+	 * <p>The consumer is invoked with {@code null} if the header is not present.
 	 * @param name the header name
 	 * @param consumer the consumer to use
 	 */
-	public R values(String name, Consumer<List<String>> consumer) {
+	public R values(String name, Consumer<@Nullable List<String>> consumer) {
 		List<String> values = getResponseHeaders().get(name);
 		assertWithDiagnostics(() -> consumer.accept(values));
 		return this.responseSpec;

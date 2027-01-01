@@ -16,6 +16,19 @@ jobs:
     steps:
       - name: Check Out Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Blackhole Maven Central
+        if: ${{ vars.HAS_MAVEN_CENTRAL_MIRROR == 'true' }}
+        uses: spring-io/maven-central-mirror-action/.github/actions/blackhole-maven-central@49515bbafbcf7a8737aac47f7c9afa53106379a6 # v0.0.1
+      - name: Set up Maven Central mirror
+        if: ${{ vars.HAS_MAVEN_CENTRAL_MIRROR == 'true' }}
+        uses: spring-io/maven-central-mirror-action/.github/actions/maven-central-mirror@49515bbafbcf7a8737aac47f7c9afa53106379a6 # v0.0.1
+        with:
+          url: ${{ vars.COMMERCIAL_MAVEN_CENTRAL_MIRROR_URL }}
+          username: ${{ secrets.COMMERCIAL_ARTIFACTORY_USERNAME }}
+          password: ${{ secrets.COMMERCIAL_ARTIFACTORY_PASSWORD }}
+          plugin-portal-url: ${{ vars.COMMERCIAL_GRADLE_PLUGIN_PORTAL_MIRROR_URL }}
+          plugin-portal-username: ${{ secrets.COMMERCIAL_ARTIFACTORY_USERNAME }}
+          plugin-portal-password: ${{ secrets.COMMERCIAL_ARTIFACTORY_PASSWORD }}
       - name: Build and Publish
         id: build-and-publish
         uses: ./.github/actions/build
@@ -27,7 +40,7 @@ jobs:
           develocity-access-key: ${{ vars.COMMERCIAL && secrets.DEVELOCITY_ACCESS_KEY }}
           publish: true
       - name: Deploy
-        uses: spring-io/artifactory-deploy-action@aba148f1541e09adcf5735af90029fac9a6d3083 # v0.0.5
+        uses: spring-io/artifactory-deploy-action@860632611280011966e3f460520dca3733bd9a93 # v0.0.8
         with:
           artifact-properties: |
             /**/framework-api-*.zip::zip.name=spring-framework,zip.deployed=false
@@ -67,6 +80,7 @@ jobs:
   verify:
     name: Verify
     needs: build-and-deploy-snapshot
+    if: ${{ !vars.COMMERCIAL }} # remove when commercial support
     uses: ./.github/workflows/verify.yml
     secrets:
       commercial-repository-password: ${{ secrets.COMMERCIAL_ARTIFACTORY_PASSWORD }}

@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.util;
@@ -377,6 +366,8 @@ class StringUtilsTests {
 		assertThat(StringUtils.getFilenameExtension("myfile.txt")).isEqualTo("txt");
 		assertThat(StringUtils.getFilenameExtension("mypath/myfile.txt")).isEqualTo("txt");
 		assertThat(StringUtils.getFilenameExtension("/home/user/.m2/settings/myfile.txt")).isEqualTo("txt");
+		assertThat(StringUtils.getFilenameExtension(".hidden")).isEqualTo("hidden");
+		assertThat(StringUtils.getFilenameExtension("mypath/.hidden")).isEqualTo("hidden");
 	}
 
 	@Test
@@ -391,6 +382,8 @@ class StringUtilsTests {
 		assertThat(StringUtils.stripFilenameExtension("/home/user/.m2/settings/myfile")).isEqualTo("/home/user/.m2/settings/myfile");
 		assertThat(StringUtils.stripFilenameExtension("/home/user/.m2/settings/myfile.")).isEqualTo("/home/user/.m2/settings/myfile");
 		assertThat(StringUtils.stripFilenameExtension("/home/user/.m2/settings/myfile.txt")).isEqualTo("/home/user/.m2/settings/myfile");
+		assertThat(StringUtils.stripFilenameExtension(".hidden")).isEmpty();
+		assertThat(StringUtils.stripFilenameExtension("mypath/.hidden")).isEqualTo("mypath/");
 	}
 
 	@Test
@@ -429,6 +422,14 @@ class StringUtilsTests {
 		assertThat(StringUtils.cleanPath("jar:file:///c:\\some\\..\\path\\.\\the%20file.txt")).isEqualTo("jar:file:///c:/path/the%20file.txt");
 		assertThat(StringUtils.cleanPath("jar:file:///c:/some/../path/./the%20file.txt")).isEqualTo("jar:file:///c:/path/the%20file.txt");
 		assertThat(StringUtils.cleanPath("jar:file:///c:\\\\some\\\\..\\\\path\\\\.\\\\the%20file.txt")).isEqualTo("jar:file:///c:/path/the%20file.txt");
+		assertThat(StringUtils.cleanPath("file:.")).isEqualTo("file:");
+		assertThat(StringUtils.cleanPath("file:..")).isEqualTo("file:..");
+		assertThat(StringUtils.cleanPath("mypath/.")).isEqualTo("mypath");
+		assertThat(StringUtils.cleanPath("mypath/.hidden")).isEqualTo("mypath/.hidden");
+		assertThat(StringUtils.cleanPath("mypath/..hidden")).isEqualTo("mypath/..hidden");
+		assertThat(StringUtils.cleanPath("mypath/.../myfile.class")).isEqualTo("mypath/.../myfile.class");
+		String jarClassPath = "jar:file:/app/app-1.0.jar!/com/example/MyService.class";
+		assertThat(StringUtils.cleanPath(jarClassPath)).isSameAs(jarClassPath);
 	}
 
 	@Test

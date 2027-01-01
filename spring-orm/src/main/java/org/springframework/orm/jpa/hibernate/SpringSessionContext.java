@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.orm.jpa.hibernate;
@@ -52,8 +41,14 @@ import org.springframework.util.ClassUtils;
  * SessionFactory setup through the "hibernate.current_session_context_class"
  * property, with the fully qualified name of this class as value.
  *
+ * <p>Note: This class is for use with {@link LocalSessionFactoryBean} which exposes
+ * the underlying SessionFactory as-is, not with a JPA setup which uses a proxied
+ * {@link jakarta.persistence.EntityManagerFactory}.
+ *
  * @author Juergen Hoeller
  * @since 7.0
+ * @see LocalSessionFactoryBean
+ * @see HibernateTransactionManager
  */
 @SuppressWarnings("serial")
 public class SpringSessionContext implements CurrentSessionContext {

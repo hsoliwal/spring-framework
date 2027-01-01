@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.web.reactive.function.server;
@@ -44,6 +33,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import org.springframework.beans.BeanInstantiationException;
+import org.springframework.beans.PropertyPathDepthExceededException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.codec.StringDecoder;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -69,6 +60,7 @@ import org.springframework.web.testfixture.server.MockServerWebExchange;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.InstanceOfAssertFactories.throwable;
 import static org.assertj.core.api.InstanceOfAssertFactories.type;
 import static org.springframework.web.reactive.function.BodyExtractors.toMono;
 
@@ -446,6 +438,40 @@ class DefaultServerRequestTests {
 				.verifyComplete();
 	}
 
+	@Test  // gh-37844
+	void bindToPropertiesWithNestingDepthExceeded() {
+		DefaultServerRequest request = createRequest(
+				MockServerHttpRequest.get("https://example.com?foo.bar=FOO").build());
+
+		Mono<PropertyInjection> result =
+				request.bind(PropertyInjection.class, binder -> binder.setMaxNestedPathDepth(0));
+
+		StepVerifier.create(result)
+				.consumeErrorWith(ex -> assertNestingDepthExceeded(ex, PropertyPathDepthExceededException.class))
+				.verify();
+	}
+
+	@Test  // gh-37844
+	void bindToConstructorWithNestingDepthExceeded() {
+		DefaultServerRequest request = createRequest(
+				MockServerHttpRequest.get("https://example.com?next.value=enigma").build());
+
+		Mono<Node> result = request.bind(Node.class, binder -> binder.setMaxNestedConstructorDepth(0));
+
+		StepVerifier.create(result)
+				.consumeErrorWith(ex -> assertNestingDepthExceeded(ex, BeanInstantiationException.class))
+				.verify();
+	}
+
+	private static void assertNestingDepthExceeded(Throwable ex, Class<? extends Throwable> causeType) {
+		assertThat(ex)
+				.asInstanceOf(throwable(ServerWebInputException.class))
+				.hasCauseExactlyInstanceOf(causeType)
+				.returns(HttpStatus.BAD_REQUEST, ServerWebInputException::getStatusCode)
+				.returns("Nesting depth of request parameter exceeds the maximum", ServerWebInputException::getReason)
+				.returns(null, ServerWebInputException::getMethodParameter);
+	}
+
 	private DefaultServerRequest createRequest(MockServerHttpRequest mockRequest) {
 		return new DefaultServerRequest(MockServerWebExchange.from(mockRequest), Collections.emptyList());
 	}
@@ -733,6 +759,25 @@ class DefaultServerRequestTests {
 		@interface SafeHttpMethodsTest {
 		}
 
+	}
+
+
+	@SuppressWarnings("unused")
+	private static final class PropertyInjection {
+
+		private @Nullable String foo;
+
+		public @Nullable String getFoo() {
+			return this.foo;
+		}
+
+		public void setFoo(@Nullable String foo) {
+			this.foo = foo;
+		}
+	}
+
+
+	private record Node(@Nullable Node next, @Nullable String value) {
 	}
 
 }

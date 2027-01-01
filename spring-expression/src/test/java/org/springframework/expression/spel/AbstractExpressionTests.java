@@ -1,17 +1,6 @@
 /*
- * Copyright 2002-present the original author or authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
+ * Copyright and licensing information for this source code can be found in
+ * the NOTICE and LICENSE files distributed with this project.
  */
 
 package org.springframework.expression.spel;
@@ -23,6 +12,7 @@ import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.Expression;
 import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.util.ObjectUtils;
 
@@ -243,6 +233,39 @@ public abstract class AbstractExpressionTests {
 				}
 			}
 		});
+	}
+
+	/**
+	 * Evaluate the specified expression against the supplied root object and
+	 * verify that the evaluation performs exactly the expected number of tracked
+	 * operations.
+	 * <p>The expression is first evaluated with a maximum number of operations
+	 * of {@code expectedOperations + 1}, which must succeed, and then with a
+	 * maximum of {@code expectedOperations}, which must fail.
+	 * @param expression the expression to evaluate
+	 * @param rootObject the root object against which to evaluate the expression
+	 * @param expectedOperations the expected number of tracked operations
+	 */
+	protected void assertMaxOperations(String expression, Object rootObject, int expectedOperations) {
+		EvaluationContext evaluationContext = SimpleEvaluationContext.forReadOnlyDataBinding().build();
+
+		Expression expr1 = createParser(expectedOperations + 1).parseExpression(expression);
+		expr1.getValue(evaluationContext, rootObject);
+
+		Expression expr2 = createParser(expectedOperations).parseExpression(expression);
+		assertThatExceptionOfType(SpelEvaluationException.class)
+				.isThrownBy(() -> expr2.getValue(evaluationContext, rootObject))
+				.satisfies(ex -> {
+					assertThat(ex.getMessageCode()).isEqualTo(SpelMessage.MAX_OPERATIONS_EXCEEDED);
+					assertThat(ex.getInserts()).as("inserts").containsExactly(expectedOperations);
+				});
+	}
+
+	private static ExpressionParser createParser(int maxOperations) {
+		return new SpelExpressionParser(SpelParserConfiguration.builder()
+				.compilerMode(SpelCompilerMode.OFF)
+				.maximumOperations(maxOperations)
+				.build());
 	}
 
 	/**
